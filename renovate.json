@@ -10,35 +10,31 @@
         "pre-commit",
         "pip_requirements",
         "custom.regex",
-        "mise"
+        "mise",
+        "npm"
     ],
     "customManagers": [
         {
             "customType": "regex",
+            "description": "components.yaml: the comment above target and version names the datasource and the package; the target becomes the dependency type",
             "managerFilePatterns": [
-                "/(^|/|\\.)custom_components\\.txt$/"
+                "/(^|/)components\\.yaml$/"
             ],
             "matchStrings": [
-                "# renovate: datasource=(?<datasource>[a-z-]+) packageName=(?<packageName>.+)\\s+https[^\\s@]+@(?<currentValue>[^@\\s]+)"
+                "# renovate: datasource=(?<datasource>[a-z-]+) packageName=(?<packageName>\\S+)(?: versioning=(?<versioning>\\S+))?\\n\\s+target: (?<depType>\\S+)\\n\\s+version: (?<currentValue>\\S+)(?:\\n\\s+digest: (?<currentDigest>[0-9a-f]+))?"
             ]
-        },
+        }
+    ],
+    "packageRules": [
         {
-            "customType": "regex",
-            "managerFilePatterns": [
-                "/(^|/|\\.)www_components\\.txt$/"
+            "description": "the pod runs the Python 3.14 of the Home Assistant image, so the tests stay on that minor",
+            "matchManagers": [
+                "mise"
             ],
-            "matchStrings": [
-                "# renovate: datasource=(?<datasource>[a-z-]+) packageName=(?<packageName>.+)\\s+https.+@(?<currentValue>.+)@.+@.+@.+"
-            ]
-        },
-        {
-            "customType": "regex",
-            "managerFilePatterns": [
-                "/(^|/|\\.)extra_module_url\\.yaml$/"
+            "matchDepNames": [
+                "python"
             ],
-            "matchStrings": [
-                "# renovate: datasource=(?<datasource>[a-z-]+) packageName=(?<packageName>.+)\\s+-.+v=(?<currentValue>.+)"
-            ]
+            "allowedVersions": "/^3\\.14\\./"
         }
     ]
 }

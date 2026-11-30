@@ -1,0 +1,38 @@
+Home Assistant configuration of the Muehlbachler-Pietrzykowski household
+Source code: https://github.com/muhlba91/homelab-home-assistant-configuration
+License: GNU Affero General Public License v3.0 only (see LICENSE.md)
+
+AGPL-3.0 section 13: users who interact with a modified version of this
+configuration over a network can get its corresponding source at the URL above.
+
+Derived work (committed)
+
+- Origami theme: scripts/dashboard/theme/origami.yaml is a one-time fork of
+  hazymorning/origami V3.0 (https://github.com/hazymorning/origami),
+  AGPL-3.0. Its header lists the changes. Upstream is not tracked. The generated
+  themes derive from this file.
+
+Downloaded assets (not committed)
+
+The files below are downloaded at deploy time from the pinned versions in
+common/components/components.yaml. They are never committed to this repository.
+
+- Origami weather card: hazymorning/origami_weather V1.7,
+  GPL-3.0 (https://github.com/hazymorning/origami_weather)
+- Origami dioramas (images): hazymorning/origami V3.0,
+  AGPL-3.0 (https://github.com/hazymorning/origami)
+- Plotly graph card: dbuezas/lovelace-plotly-graph-card v4.0.2,
+  MIT (https://github.com/dbuezas/lovelace-plotly-graph-card)
+- Montserrat font: npm @fontsource-variable/montserrat,
+  OFL-1.1 (https://www.npmjs.com/package/@fontsource-variable/montserrat)
+- button-card: custom-cards/button-card,
+  MIT (https://github.com/custom-cards/button-card)
+
+Downloaded integrations (not committed)
+
+The integrations in common/components/components.yaml with a license other than MIT are listed below. The others are MIT.
+
+- Smartthinq sensors: ollo69/ha-smartthinq-sensors v0.43.0,
+  Apache-2.0 (https://github.com/ollo69/ha-smartthinq-sensors)
+- Google Cloud STT: chatziko/ha-google-cloud-stt v0.3.1,
+  no license declared (https://github.com/chatziko/ha-google-cloud-stt)

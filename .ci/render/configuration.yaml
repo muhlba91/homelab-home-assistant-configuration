@@ -1,0 +1,57 @@
+---
+# CI configuration for the render gate; assemble.py fills the $weather_entity placeholder.
+homeassistant:
+  name: CI
+  unit_system: metric
+  time_zone: UTC
+  country: AT
+  language: en
+  packages: !include_dir_named packages
+
+api:
+http:
+history:
+webhook:
+recorder:
+  db_url: sqlite:////work/ci/ha.db
+
+# same includes as common/configuration; assemble.py copies the real packages, the sync automation and its action and helper folders
+frontend:
+  themes: !include_dir_merge_named dashboard_generated/themes
+  extra_module_url: !include_dir_merge_list dashboard_generated/modules/extra_module_url
+lovelace:
+  resource_mode: yaml
+  dashboards: !include_dir_merge_named lovelace
+  resources: !include_dir_merge_list dashboard_generated/modules/resources
+
+template:
+  - weather:
+      - name: CI Weather
+        default_entity_id: $weather_entity
+        condition_template: sunny
+        temperature_template: 18
+        temperature_unit: °C
+        humidity_template: 50
+        pressure_template: 1013
+        pressure_unit: hPa
+        wind_speed_template: 5
+        wind_speed_unit: km/h
+        forecast_hourly_template: >-
+          {% set ns = namespace(items=[]) %}
+          {% set start = now().replace(minute=0, second=0, microsecond=0) %}
+          {% for hour in range(24) %}
+          {% set ns.items = ns.items + [{
+            'datetime': (start + timedelta(hours=hour)).isoformat(),
+            'condition': 'sunny',
+            'temperature': 15 + hour % 6
+          }] %}
+          {% endfor %}
+          {{ ns.items }}
+
+automation: !include_dir_merge_list automation
+input_datetime: !include_dir_merge_named input_datetime
+shell_command: !include_dir_merge_named shell_command
+rest_command: !include_dir_merge_named rest_command
+
+logger:
+  default: warning

@@ -2,11 +2,8 @@
 extends: default
 
 ignore: |
-  tmp/
-  lib/
+  .mise/
   .sops.yaml
-  .pre-commit-config.yaml
-  sites/**/configuration/secrets.yaml
   sites/**/configuration/secrets.enc.yaml
 
 rules:

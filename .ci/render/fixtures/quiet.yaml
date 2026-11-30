@@ -1,0 +1,36 @@
+---
+# Quiet scenario of the alert registry, keyed by registry section and key; $now is the time it is built.
+# A pill (alarm, lock, sun), ups, washer or inverter entity without an entry fails the render gate: add a line.
+# The pill groups smoke, leak and doors need no entry.
+pill:
+  alarm: { state: disarmed }
+  lock: { state: locked }
+  sun:
+    state: above_horizon
+    attributes: { elevation: 20, next_rising: $now, next_setting: $now }
+ups:
+  data: { state: OL }
+  charge: { state: "100" }
+  setpoint: { state: "10" }
+  runtime: { state: "1800" }
+  status: { state: Online }
+washer:
+  err: { state: "off" }
+  msg: { state: OK }
+  active: { state: "off" }
+  status: { state: Idle }
+inverter:
+  status: { state: "7" }
+  err: { state: "0" }
+
+# The last-seen sensor of every safety item.
+safety_last:
+  state: $now
+  attributes: { device_class: timestamp }
+
+# Maintenance items by kind; the kind bad uses the first of its ok values, other kinds keep the generic state.
+maint:
+  left:
+    state: "99999999"
+    attributes: { unit_of_measurement: s }
+  pct: { state: "100" }

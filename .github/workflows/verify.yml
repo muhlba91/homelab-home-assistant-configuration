@@ -14,12 +14,17 @@ concurrency:
 permissions:
   contents: read
 
+# mise run and mise exec would otherwise install every tool of mise.toml, not only the install_args of the job
+env:
+  MISE_TASK_RUN_AUTO_INSTALL: "false"
+  MISE_EXEC_AUTO_INSTALL: "false"
+
 jobs:
   homeassistant:
     runs-on: ubuntu-latest
     name: Verify Home Assistant Configuration
+    timeout-minutes: 20
     strategy:
-      max-parallel: 6
       matrix:
         home-assistant-version:
           - stable
@@ -37,35 +42,17 @@ jobs:
         with:
           fetch-depth: 0
 
-      - run: |
-          sudo apt-get update
-          sudo apt-get install -y libarchive-tools
-
-      - run: |
-          mkdir tmp
-          ./lifecycle/configuration.sh tmp . ${{ matrix.site }} || [ $? -eq 1 ]
-          ./lifecycle/prepare.sh tmp . || [ $? -eq 1 ]
-
-      - uses: frenck/action-home-assistant@941d5d917f4c1c7a7e7d4087526daf90d53f4437 # v1.4.1
-        with:
-          path: ./tmp
-          secrets: .ci/secrets.yaml
-          env_file: .ci/env
-          version: "${{ matrix.home-assistant-version }}"
-
-  actionlint:
-    runs-on: ubuntu-latest
-    name: actionlint
-
-    steps:
-      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
-        with:
-          egress-policy: audit
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          install_args: python
 
-      - run: actionlint
+      # pytest and Playwright come from requirements-gate.txt in the mise venv; run.sh starts python3 in isolated mode, which still sees the venv
+      - run: mise run install:gate
+
+      # Chrome is preinstalled on ubuntu-latest and driven by Playwright; run.sh retries once on an infrastructure failure
+      - run: mise exec -- .ci/render/run.sh ${{ matrix.home-assistant-version }}
+        env:
+          SITE: ${{ matrix.site }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # the generated output measured 1.46 MB when this was set; 1.9 MB leaves 30 percent headroom
+          SIZE_BUDGET_KB: "1900"

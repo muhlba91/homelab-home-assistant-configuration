@@ -5,12 +5,105 @@ lockfile = true
 lockfile_platforms = ["macos-arm64", "linux-x64", "linux-arm64"]
 
 [tools]
-python = "3.15.2"
+# the pod runs the Python 3.14 of the Home Assistant image; keep tests on the same minor
+python = "3.14.10"
+node = "26.13.1"
 sops = "3.13.3"
-jq = "1.8.2"
 shellcheck = "0.11.0"
+ruff = "0.17.6"
 actionlint = "1.7.12"
 "npm:markdownlint-cli2" = "0.24.2"
 
 [env]
 _.python.venv = { path = ".venv", create = true }
+# the unit tests import the dashboard package from scripts/; the generator and the render gate set their own path
+PYTHONPATH = "{{config_root}}/scripts"
+
+[tasks."install:python"]
+description = "install requirements.txt into the venv"
+run = ["python3 -m pip install --quiet --disable-pip-version-check --require-virtualenv -r requirements.txt"]
+
+[tasks."install:gate"]
+description = "install requirements-gate.txt (Playwright, pytest and pytest-playwright, only the render gate needs them) into the venv"
+depends = ["install:python"]
+run = ["python3 -m pip install --quiet --disable-pip-version-check --require-virtualenv -r requirements-gate.txt"]
+
+[tasks."install:js"]
+description = "install the Node dependencies"
+run = ["yarn install --immutable"]
+
+[tasks."lint:python"]
+description = "ruff check and format check"
+depends = ["install:python"]
+run = [
+  "ruff check scripts .ci lifecycle",
+  "ruff format --check scripts .ci lifecycle",
+]
+
+[tasks."lint:notice"]
+description = "check the NOTICE file against the vendored assets"
+depends = ["install:python"]
+run = ["python3 -I .ci/lint/notice_guard.py ."]
+
+[tasks."lint:yaml"]
+description = "yamllint on all tracked YAML files"
+depends = ["install:python"]
+run = ["git ls-files -z '*.yml' '*.yaml' | xargs -0 yamllint -c .yamllint.yml"]
+
+[tasks."lint:shell"]
+description = "shellcheck on all tracked shell scripts"
+run = ["git ls-files -z '*.sh' | xargs -0 shellcheck -x --source-path=SCRIPTDIR"]
+
+[tasks."lint:actions"]
+description = "actionlint on the workflows"
+run = ["actionlint"]
+
+[tasks."lint:js"]
+description = "eslint on the embedded dashboard scripts"
+depends = ["install:js"]
+run = ["yarn lint"]
+
+[tasks."lint:markdown"]
+description = "markdownlint on the documentation"
+run = ["git ls-files -z '*.md' | xargs -0 markdownlint-cli2"]
+
+[tasks.lint]
+description = "all linters"
+depends = [
+  "lint:python",
+  "lint:notice",
+  "lint:yaml",
+  "lint:shell",
+  "lint:actions",
+  "lint:js",
+  "lint:markdown",
+]
+
+[tasks."test:python"]
+description = "unit tests of the installer, notice guard, generator, validator and render assembly"
+depends = ["install:python"]
+run = [
+  "python3 -P -m unittest discover -s scripts/components/tests -t scripts/components",
+  "python3 -P -m unittest discover -s .ci/lint/tests -t .ci/lint",
+  "python3 -P -m unittest discover -s scripts/dashboard/tests -t scripts",
+  "python3 -P -m unittest discover -s .ci/validate/tests -t .ci",
+  "python3 -P -m unittest discover -s .ci/render/tests -t .ci/render",
+]
+
+[tasks."test:lifecycle"]
+description = "lifecycle script tests with stubbed check_config, curl, generator and flock"
+depends = ["install:python"]
+run = ["python3 -P -m unittest discover -s lifecycle/tests -t lifecycle"]
+
+[tasks."test:js"]
+description = "node tests of the embedded dashboard scripts"
+depends = ["install:js", "install:python"]
+run = ["python3 -P -m dashboard.tests.registry_json build/registry.json", "yarn test"]
+
+[tasks.test]
+description = "all tests"
+depends = ["test:python", "test:lifecycle", "test:js"]
+
+[tasks.check]
+description = "all linters and tests"
+depends = ["lint", "test"]
