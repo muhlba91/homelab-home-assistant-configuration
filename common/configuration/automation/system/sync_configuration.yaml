@@ -1,17 +1,48 @@
 ---
-- id: d3c989df-5806-4400-85d2-032325438909
-  alias: "System: Sync Configuration"
+- id: d6576c86-d837-490e-97f3-cec45a4b6261
+  alias: "System: Sync Configuration Start"
   triggers:
     - trigger: time
       at: "00:01:10"
+      id: nightly
+    # a start clears restart_needed, so the next nightly run restarts only for a newer change
+    - trigger: homeassistant
+      event: start
+      id: start
   conditions: []
   actions:
-    - action: shell_command.sync_configuration
-      response_variable: sync_result
     - choose:
         - conditions:
-            - condition: template
-              value_template: "{{ sync_result['returncode'] == 1 }}"
+            - condition: trigger
+              id: nightly
           sequence:
-            - action: homeassistant.restart
+            - action: shell_command.sync_configuration
+        - conditions:
+            - condition: trigger
+              id: start
+          sequence:
+            - action: shell_command.sync_configuration_started
+  mode: single
+
+# sync.sh sets the helper at the end of every nightly run, so a missing run leaves a time before tonight's start;
+# 45 min covers the step limits (prepare 15, check_config 3) and the configuration step
+- id: 5d8c1f0e-7a3b-4e52-9c64-2b0f6a1d8e37
+  alias: "System: Sync Configuration Watchdog"
+  triggers:
+    - trigger: time
+      at: "00:46:10"
+  conditions:
+    - condition: template
+      value_template: >-
+        {% set last = state_attr('input_datetime.sync_last_result', 'timestamp') %}
+        {{ last is not number or last < as_timestamp(today_at('00:01:10')) }}
+  actions:
+    - action: rest_command.ntfy_notify
+      data:
+        topic: tuxnet-home
+        title: Sync Configuration FAILED
+        tags:
+          - warning
+        markdown: false
+        message: the nightly sync did not report, check the cluster wrapper, the secret sync_ha_token or the helper
   mode: single
