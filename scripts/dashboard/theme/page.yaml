@@ -1,0 +1,180 @@
+---
+# Overrides of the Origami theme for the dashboard pages; the generator adds the font family and writes origami_page.
+# Derived from the Origami theme of hazymorning/origami (AGPL-3.0, see NOTICE and theme/origami.yaml).
+# groups: tiles, heading, palettes, status tokens (sev, band, pop, off-well, dot, ctrl, ac, chart, warn, crit), paper-*
+ha-font-weight-normal: '400'
+ha-view-sections-row-gap: 28px
+ha-heading-card-title-font-weight: '700'
+ha-tile-icon-border-radius: 16px
+ha-tile-info-primary-font-size: 15px
+ha-tile-info-primary-font-weight: '700'
+ha-tile-info-secondary-font-size: 13px
+ha-tile-info-secondary-font-weight: '500'
+ha-heading-card-title-font-size: 18px
+ha-heading-card-subtitle-color: var(--secondary-text-color)
+divider-color: color-mix(in srgb, var(--fill-base) 22%, transparent)
+modes:
+  light:
+    background-color: '#FCFBF9'
+    dashboard-background: '#FBF9F6'
+    popup-background: '#F7F4F0'
+    # also the text color of the section themes
+    primary-text-color: '#4F4C49'
+    secondary-text-color: color-mix(in srgb, var(--primary-text-color) 78.87%, transparent)
+    fill-contrast: 4.5%
+    rgb-amber: 230, 198, 138
+    rgb-orange: 178, 124, 67
+    rgb-deep-orange: 174, 110, 85
+    rgb-red: 167, 80, 80
+    rgb-pink: 163, 116, 124
+    rgb-purple: 140, 113, 133
+    rgb-deep-purple: 118, 100, 129
+    rgb-indigo: 96, 104, 131
+    rgb-blue: 88, 115, 151
+    rgb-light-blue: 102, 138, 159
+    rgb-cyan: 102, 143, 144
+    rgb-teal: 82, 123, 113
+    rgb-green: 117, 134, 113
+    rgb-light-green: 126, 140, 111
+    rgb-lime: 130, 138, 96
+    rgb-yellow: 152, 137, 74
+    rgb-brown: 114, 95, 79
+    rgb-grey: 148, 146, 142
+    rgb-blue-grey: 119, 130, 138
+    tint-strength: 24%
+    sev-neutral-bg: '#EBE7E2'
+    sev-neutral-well: '#D8D3CC'
+    sev-neutral-glyph: '#6A6662'
+    sev-warn-bg: '#F0DEB8'
+    sev-warn-well: '#DDAE5C'
+    sev-warn-glyph: '#5E410F'
+    sev-crit-bg: '#EDC6BF'
+    sev-crit-well: '#C9504A'
+    sev-crit-glyph: '#FFFFFF'
+    sev-sub: rgba(79, 76, 73, 0.92)
+    band-bg: '#F6E3DF'
+    band-border: rgba(163, 58, 58, 0.25)
+    band-text: '#A33A3A'
+    band-pill-bg: '#ECC3BC'
+    band-pill-well: '#C9504A'
+    band-pill-glyph: '#FFFFFF'
+    pop-bg: '#FFFFFF'
+    pop-border: rgba(79, 76, 73, 0.14)
+    pop-scrim: rgba(79, 76, 73, 0.22)
+    pop-sub: rgba(79, 76, 73, 0.79)
+    off-well-bg: '#E4E0DB'
+    off-well-glyph: '#7B7772'
+    dot-ok: '#5E8B5A'
+    dot-cold: '#4A6FA5'
+    dot-warm: '#C4502A'
+    dot-humid: '#A88A12'
+    dot-neutral: '#9B9895'
+    ctrl-fill-pct: 0%
+    ctrl-ring: rgba(0, 0, 0, 0)
+    ac-btn-bg: '#FCFBF9'
+    ac-sel-pct: 24%
+    ac-sel-pct-white: 36%
+    chart-pct-t: 50%
+    chart-pct-h: 32%
+    warn-tint-pct: 14%
+    warn-tint-hue: '#B27C43'
+    warn-card-label: rgba(79, 76, 73, 0.7887)
+    crit-card-bg: 'color-mix(in srgb, #C9504A 14%, #F6F3EF)'
+    amber-text: '#96612A'
+    paper-default: '#e2e5e7'
+    paper-sunny: '#eee5d7'
+    paper-partlycloudy: '#dee9ef'
+    paper-cloudy: '#e2e5e7'
+    paper-fog: '#e8e7e5'
+    paper-rainy: '#d9e1ea'
+    paper-pouring: '#d7dde4'
+    paper-lightning: '#e5dfe8'
+    paper-lightning-rainy: '#dfdbe2'
+    paper-hail: '#d3dfdf'
+    paper-snowy: '#e5eaec'
+    paper-snowy-rainy: '#dde2e5'
+    paper-windy: '#dce6e3'
+    paper-windy-variant: '#dae1de'
+    paper-clear-night: '#e0e3ed'
+    paper-exceptional: '#eadad3'
+  dark:
+    background-color: '#1D1C1A'
+    dashboard-background: '#1D1C1A'
+    primary-text-color: '#E5E3DD'
+    ha-card-background: '#363431'
+    rgb-amber: 230, 198, 138
+    rgb-orange: 234, 186, 137
+    rgb-deep-orange: 226, 165, 142
+    rgb-red: 218, 130, 130
+    rgb-pink: 216, 169, 177
+    rgb-purple: 198, 171, 191
+    rgb-deep-purple: 181, 163, 192
+    rgb-indigo: 158, 167, 195
+    rgb-blue: 147, 173, 207
+    rgb-light-blue: 165, 198, 218
+    rgb-cyan: 161, 198, 199
+    rgb-teal: 142, 180, 171
+    rgb-green: 175, 192, 172
+    rgb-light-green: 185, 199, 170
+    rgb-lime: 197, 204, 164
+    rgb-yellow: 220, 206, 150
+    rgb-brown: 174, 154, 139
+    rgb-grey: 136, 134, 130
+    rgb-blue-grey: 143, 154, 162
+    tint-strength: 10%
+    ha-color-primary-95: '#EBF3EF'
+    sev-neutral-bg: '#34312E'
+    sev-neutral-well: '#4A4642'
+    sev-neutral-glyph: '#D3D0CA'
+    sev-warn-bg: '#5A4220'
+    sev-warn-well: '#8A6326'
+    sev-warn-glyph: '#FBE3B4'
+    sev-crit-bg: '#6E2A2A'
+    sev-crit-well: '#A33A3A'
+    sev-crit-glyph: '#FADAD5'
+    sev-sub: rgba(229, 227, 221, 0.88)
+    band-bg: '#3A2423'
+    band-border: rgba(240, 140, 130, 0.25)
+    band-text: '#F2A9A0'
+    band-pill-bg: '#5C2B29'
+    band-pill-well: '#92403C'
+    band-pill-glyph: '#FADAD5'
+    pop-bg: '#403D39'
+    pop-border: rgba(255, 255, 255, 0.14)
+    pop-scrim: rgba(0, 0, 0, 0.45)
+    pop-sub: rgba(229, 227, 221, 0.76)
+    off-well-bg: '#3E3B37'
+    off-well-glyph: '#9B9893'
+    dot-ok: '#8FD08A'
+    dot-cold: '#7FB0F0'
+    dot-warm: '#F58A66'
+    dot-humid: '#F2D45C'
+    dot-neutral: '#8F8D89'
+    ctrl-fill-pct: 10%
+    ctrl-ring: rgba(255, 255, 255, 0.12)
+    ac-btn-bg: '#3B3936'
+    ac-sel-pct: 42%
+    ac-sel-pct-white: 42%
+    chart-pct-t: 82%
+    chart-pct-h: 78%
+    warn-tint-pct: 16%
+    warn-tint-hue: '#E2A03A'
+    warn-card-label: rgba(229, 227, 221, 0.80)
+    crit-card-bg: 'color-mix(in srgb, #D25A56 18%, #272623)'
+    amber-text: '#EABA89'
+    paper-default: '#1b1e20'
+    paper-sunny: '#261d13'
+    paper-partlycloudy: '#182227'
+    paper-cloudy: '#1b1e20'
+    paper-fog: '#222120'
+    paper-rainy: '#171e26'
+    paper-pouring: '#151b21'
+    paper-lightning: '#221d25'
+    paper-lightning-rainy: '#1d1920'
+    paper-hail: '#121c1c'
+    paper-snowy: '#1c2426'
+    paper-snowy-rainy: '#1e2124'
+    paper-windy: '#182220'
+    paper-windy-variant: '#171d1b'
+    paper-clear-night: '#161924'
+    paper-exceptional: '#271a15'

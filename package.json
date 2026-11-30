@@ -1,0 +1,15 @@
+{
+  "name": "home-assistant-configuration",
+  "private": true,
+  "type": "module",
+  "packageManager": "yarn@4.19.0",
+  "scripts": {
+    "lint": "eslint scripts/dashboard/js eslint.config.mjs",
+    "test": "node --test 'scripts/dashboard/js/test_*.mjs'"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.1",
+    "eslint": "9.39.1",
+    "globals": "16.5.0"
+  }
+}
