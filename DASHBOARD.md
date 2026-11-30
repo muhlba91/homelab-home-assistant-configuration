@@ -1,1637 +1,668 @@
 # Home Dashboard
 
-This document describes the Home Assistant home dashboard: how it looks,
-how it is built, and how to extend it. It is written so that a person, or an
-AI assistant given only this file plus an export of all entities, can adapt
-the dashboard correctly without guessing.
-
-The YAML files are the source of truth. There is no build step: every view is
-plain, hand-editable YAML that follows the patterns described below.
+Origami is the name of the Home dashboard and of the theme it is built on; the dashboard and the admin Tech Hub are generated from one config at deploy time, and this document explains why it works the way it does and how to change it. It needs a git checkout, [mise](https://mise.jdx.dev), network access on first use and, for the render gate, podman or docker with Chrome.
 
 ## Contents
 
-- [Goals and principles](#goals-and-principles)
-- [Working on this dashboard](#working-on-this-dashboard)
-- [Files and loading](#files-and-loading)
-- [Dependencies](#dependencies)
-- [Design system](#design-system)
-- [Layout rules](#layout-rules)
-- [Component catalogue](#component-catalogue)
-- [Views](#views)
-- [Safety status sensors](#safety-status-sensors)
-- [Dashboard status sensors](#dashboard-status-sensors)
-- [Energy sensors](#energy-sensors)
-- [Washing machine](#washing-machine)
-- [Weather](#weather)
-- [Selecting entities from an entity list](#selecting-entities-from-an-entity-list)
+- [Quick Start](#quick-start)
+- [How It Is Built](#how-it-is-built)
+- [Pages](#pages)
+- [Design Decisions](#design-decisions)
+- [Config Reference](#config-reference)
 - [Recipes](#recipes)
-- [Hard-coded entity lists](#hard-coded-entity-lists)
-- [Deploying and reloading](#deploying-and-reloading)
-- [Validation checklist](#validation-checklist)
-- [Known pitfalls](#known-pitfalls)
-- [Decision log](#decision-log)
-- [Open topics](#open-topics)
-- [Entity inventory](#entity-inventory)
+- [Checks and the Render Gate](#checks-and-the-render-gate)
+- [Before the First Deploy](#before-the-first-deploy)
+- [Deploying](#deploying)
+- [Rolling Back](#rolling-back)
+- [Known Pitfalls](#known-pitfalls)
+- [Open Topics](#open-topics)
 
-## Goals and principles
+The backend sensors (generated list and safety sensors, energy, washing machine, weather) are described in [`docs/sensors.md`](docs/sensors.md).
 
-- **Family first.** Everyone in the household must understand every tile at a
-  glance. Names are short and human ("Kitchen", "Smoke"), never entity IDs.
-- **Room per tab.** One Overview tab plus one tab per room or room group.
-- **Controls first, status last.** Within a room: lighting, climate control,
-  shutters, other devices, safety, and battery levels always last.
-- **Colour means something.** Colour is used for state and meaning, never for
-  decoration. Neutral grey is the calm default.
-- **Native first.** Prefer built-in Home Assistant cards and features. Custom
-  cards are used only where native cards cannot do the job (see
-  [Dependencies](#dependencies)). No `card-mod`, no custom CSS.
-- **Logic in the backend.** Anything that combines several entities into one
-  status is a template entity (see
-  [Safety status sensors](#safety-status-sensors)), not dashboard templating.
-  Automations and notifications can reuse it.
+## Quick Start
 
-## Working on this dashboard
+- Set up the tools as described under Development in `README.md`; the files never to edit are listed in `AGENTS.md`.
+- Change the dashboard through `sites/vie/dashboard/config.yaml` ([Config Reference](#config-reference)), then render it:
 
-This section is for anyone continuing the work: a person, a fresh chat with an
-AI assistant, or an agent such as Claude Code. Together with the repository,
-this file is meant to be enough context; nothing else is required.
-
-### Where to start
-
-Read [Goals and principles](#goals-and-principles), the working agreements
-below, [Layout rules](#layout-rules) and the
-[Component catalogue](#component-catalogue). The Office tab
-(`office.yaml`) is the smallest complete room; the washing machine is the
-template for any appliance panel (see
-[Add an appliance panel](#add-an-appliance-panel)). Before proposing
-something new, check [Open topics](#open-topics) and the
-[Decision log](#decision-log): many ideas have already been weighed.
-
-### Inputs to ask for
-
-| Input                    | Why                                          | How to get it                                                                                                                                                                                             |
-| ------------------------ | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Entity list              | Entity IDs change; never guess them          | In Home Assistant, Developer Tools, Template: `{{ states \| map(attribute='entity_id') \| list \| to_json }}`. Save the output as `entities.json` (disabled entities are not included, which is intended) |
-| Screenshots              | Layout problems only show on real screens    | Desktop and phone, light and dark, of the tabs that changed                                                                                                                                               |
-| Home Assistant version   | Options and defaults change between releases | Settings, About                                                                                                                                                                                           |
-| Design canvas (optional) | Earlier drafts and the rules card            | `https://claude.ai/artifact/3KUkasKywFM6q8rLmuCige`, readable from the owner's Claude account                                                                                                             |
-
-### Working agreements
-
-- **Native first.** Prefer built-in cards and features. Add a custom card only
-  when nothing native can do the job, and check that it is actively
-  maintained. No `card-mod`, no custom CSS.
-- **Discuss, then sketch, then implement.** For design changes, present
-  options with pros and cons, then sketch them (desktop 1280 px and phone
-  390 px; light and dark when colours change) before touching the YAML.
-- **Measure instead of guessing.** Check contrast ratios, sizes and text
-  lengths with numbers; verify options in the current Home Assistant and card
-  documentation rather than from memory (for example, `lovelace: mode: yaml`
-  was removed in 2026.8).
-- **Consistency over filling space.** The same element sits in the same place
-  and has the same size in every tab; an empty area is better than a tab that
-  looks different.
-- **Logic in the backend.** Anything combining several entities is a template
-  sensor; the dashboard only displays it.
-- **Validate before delivering**, then deliver complete files with a list of
-  what changed and which reload or restart is needed (see
-  [Deploying and reloading](#deploying-and-reloading)).
-- **Keep this file current** in the same change: rules, decision log, open
-  topics and the generated inventory.
-
-### Tools in the repository
-
-| Command                                                                                  | Purpose                                                                                                                                                                         |
-| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `python3 scripts/validate_dashboard.py --entities entities.json` (optional `--site vie`) | Checks every layout rule in this file, template safety (unique IDs, template loops, `this`), Jinja syntax, and that every entity exists (comments and action names are ignored) |
-| `python3 scripts/dashboard_inventory.py` (optional `--site vie`)                         | Regenerates the [Entity inventory](#entity-inventory) and aligns all tables in this file                                                                                        |
-| `yamllint -c .yamllint.yml .`                                                            | YAML style, as used by the repository's CI                                                                                                                                      |
-| `markdownlint -c .markdownlint.yaml DASHBOARD.md`                                        | This file's style, including aligned tables                                                                                                                                     |
-
-Both scripts need PyYAML; the validator also compiles templates when Jinja2
-is installed.
-
-## Files and loading
-
-| Path                                                                   | Purpose                                                                                                                                                                                          |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `common/configuration/configuration.yaml`                              | Loads the folders below: `lovelace:` and `group:` (`!include_dir_merge_named`), `template:` and `automation:` (`!include_dir_merge_list`), and `homeassistant: packages:` (`!include_dir_named`) |
-| `common/configuration/frontend/themes.yaml`                            | Themes `family_dashboard` and `family_dashboard_chips` (light and dark)                                                                                                                          |
-| `sites/vie/configuration/lovelace/dashboards.yaml`                     | Registers the dashboard under the key `lovelace`: it replaces the built-in Overview                                                                                                              |
-| `sites/vie/configuration/ui-lovelace.yaml`                             | Dashboard root: title and the ordered `!include` list of views                                                                                                                                   |
-| `sites/vie/configuration/dashboards/views/*.yaml`                      | One file per tab (view)                                                                                                                                                                          |
-| `sites/vie/configuration/template/safety_status.yaml`                  | Template binary sensors behind the safety pills                                                                                                                                                  |
-| `sites/vie/configuration/group/safety.yaml`                            | The single list of smoke detectors, leak sensors and door/window contacts (read by the house safety sensor and the Overview)                                                                     |
-| `sites/vie/configuration/template/dashboard_status.yaml`               | Template sensors behind the A/C and battery summaries                                                                                                                                            |
-| `sites/vie/configuration/packages/energy.yaml`                         | Daily utility meters behind the Solar & Energy panel                                                                                                                                             |
-| `sites/vie/configuration/template/energy.yaml`                         | Own-use and produced-today template sensors                                                                                                                                                      |
-| `sites/vie/configuration/template/washing_machine.yaml`                | Phase, status, end time and active sensors behind the washing machine panel                                                                                                                      |
-| `sites/vie/configuration/template/weather.yaml`                        | Today's low and high and the age of the weather data, for the Outdoor (Forecast) tile                                                                                                            |
-| `sites/vie/configuration/automation/utility_room/washing_machine.yaml` | ntfy notifications: cycle started, completed, error                                                                                                                                              |
-| `scripts/validate_dashboard.py`                                        | Checks the layout rules, templates and entity IDs                                                                                                                                                |
-| `scripts/dashboard_inventory.py`                                       | Regenerates the entity inventory in this file                                                                                                                                                    |
-
-`common/` and `sites/vie/` are merged into one Home Assistant configuration
-directory at deploy time by `lifecycle/configuration.sh`.
-
-### Why the folders are split
-
-`!include_dir_merge_named` is recursive: every YAML file below `lovelace/` is
-merged into the `lovelace:` key. View files must therefore **never** live
-below `lovelace/`, which is why they are in `dashboards/views/`.
-
-### Registration and default dashboard
-
-The dashboard is registered in `lovelace/dashboards.yaml` as a YAML dashboard
-under the key `lovelace`. That key is reserved for the built-in Overview and
-is allowed for backward compatibility, so this dashboard **replaces** the
-Overview at `/lovelace`. The old storage-mode Overview is not deleted: its
-configuration stays in `.storage/lovelace` and returns if the key is renamed.
-
-Do not use the top-level `lovelace: mode: yaml`. It was removed in Home
-Assistant 2026.8; YAML dashboards are only defined under `dashboards:`.
-
-Which dashboard opens first is a UI setting, not YAML. Since Home Assistant
-2025.12 it is resolved in this order:
-
-1. The user's own default (Profile, "Default dashboard"), if one is set.
-2. The system default: Settings, Dashboards, open the menu of this
-   dashboard, **Set as default** (administrators only; applies to all users).
-3. A value stored per device by older versions (no longer settable).
-4. The built-in Home dashboard (`/home/...`).
-
-Per-device defaults were removed in 2025.12. If a device opens
-`/home/overview`, neither a user default nor the system default applied for
-that account.
-
-The built-in Home dashboard only appears in the sidebar while it is the
-default, so it disappears once this dashboard is set as default.
-
-### Playground dashboard
-
-A second YAML dashboard, key `home-playground` (URL `/home-playground`), is
-for trying cards, themes and layouts without touching the Home Dashboard. It
-is visible to administrators only. Its root is
-`ui-lovelace-playground.yaml`; its views live in `dashboards/playground/`
-(never below `lovelace/`, see above). The validator does not check it.
-
-- Dashboard keys must be lowercase slugs and contain a hyphen; only
-  `lovelace` is exempt (Home Assistant's `lovelace` integration checks this).
-- The starting view is a copy of the Office tab. To test against a real view,
-  copy it into `dashboards/playground/` and add it to the root.
-- Test cards are loaded through `extra_module_url.yaml` like any other card;
-  remove the line again when the experiment ends.
-- A new dashboard key is registered at startup, so it most likely needs a
-  Home Assistant restart (not verified); later view edits only need the
-  dashboard menu, then Refresh.
-
-### Template include format
-
-Every file in `template/` is a YAML **list** (it starts with `- sensor:`,
-`- binary_sensor:` or `- triggers:`). This requires
-`template: !include_dir_merge_list template`. With `!include_dir_merge_named`,
-list files are ignored silently and the entities never appear.
-
-## Dependencies
-
-Custom cards are loaded via `common/configuration/frontend/extra_module_url.yaml`
-and downloaded according to `common/components/www_components.txt`. Keep both
-files in sync.
-
-| Card                                                                     | Used for                                           | Why not native                                          |
-| ------------------------------------------------------------------------ | -------------------------------------------------- | ------------------------------------------------------- |
-| Mushroom (`custom:mushroom-template-card`, `custom:mushroom-chips-card`) | Status pills, Overview summary rows, forecast rows | Native cards cannot template text, icon and icon colour |
-| Modern Circular Gauge (`custom:modern-circular-gauge`)                   | Temperature rings with humidity text               | Native gauge has no secondary value                     |
-| HA Sankey Chart (`custom:sankey-chart`)                                  | Energy Flow                                        | No native equivalent                                    |
-
-Everything else is native: `sections` views, `grid` sections, `heading` cards,
-`tile` cards with features.
-
-Do **not** load these:
-
-- `vacuum-card` (denysdovhan): it registers `ha-icon-button` a second time and
-  breaks the whole frontend, including other dashboards (upstream issue #699).
-- `bubble-card`, `tabbed-card`, `custom-sidebar`: not used, removed.
-- `timer-bar-card` (rianadon): with it loaded, a normal page reload (service
-  worker active) opens `/home/overview` instead of this dashboard. Found by
-  testing module sets on 2026-11-25; what the card does is unknown.
-
-Load only cards that a view uses: every module costs load time and can break
-the whole frontend (see `vacuum-card`). To compare, list the cards the views
-use and check `extra_module_url.yaml` against it (cards used by other
-dashboards excepted):
-
-```sh
-grep -rho 'type: custom:[a-z-]*' \
-  sites/*/configuration/dashboards/views | sort -u
+```bash
+# writes dashboards, themes and the module list into build/dashboard; exit 2 lists every config problem with its YAML path, exit 1 is a crash with a traceback
+mise exec -- python3 -I scripts/dashboard --site vie --out build/dashboard
+# writes only the generated backend package (packages/dashboard_backend.yaml)
+mise exec -- python3 -I scripts/dashboard --site vie --packages-out build/packages
 ```
 
-## Design system
+- Before finishing: `mise run check` and the render gate ([Checks and the Render Gate](#checks-and-the-render-gate)).
 
-### Views and sections
+## How It Is Built
 
-Every view uses:
+`scripts/dashboard/` (Python standard library and PyYAML) validates the config, then writes the output. `lifecycle/render.sh` runs it on every deploy into `dashboard_generated/`; `lifecycle/configuration.sh` runs it with `--packages-out` to stage the backend package with the other packages.
+
+| Output                                          | Content                                                                                                                                |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `dashboard_generated/dashboards/home.yaml`      | Overview, one view per room, Energy and Attention, plus the `origami_boot` and `origami_style_*` templates                             |
+| `dashboard_generated/dashboards/tech-hub.yaml`  | The admin Tech Hub, with its own `origami_boot` and `origami_style_*` templates                                                        |
+| `dashboard_generated/themes/origami.yaml`       | The forked base theme `Origami`                                                                                                        |
+| `dashboard_generated/themes/origami_page.yaml`  | `origami_page` (base plus `theme/page.yaml`) and the section themes `origami_tiles`, `origami_group`, `origami_greet`, `origami_rooms` |
+| `dashboard_generated/modules/extra_module_url/` | The frontend module list, from `common/components/components.yaml`                                                                     |
+| `dashboard_generated/modules/resources/`        | The font stylesheet resource, from the same file                                                                                       |
+| `packages/dashboard_backend.yaml`               | The Tech Hub list sensors, the room and house safety sensors and the three safety groups                                               |
+
+- The build ID (`0.1.0+<12 hex>`: the generator version plus a hash of the generator files, the config, the components manifest and the base theme) names the exact inputs of a render. Only the two dashboard files carry it, in their header and as `origami_version`; the package header is fixed, so an unrelated edit does not change the package and reloads nothing.
+- `common/configuration/configuration.yaml` reaches `dashboard_generated/` only through directory includes (`!include_dir_merge_named`, `!include_dir_merge_list`): a missing or empty folder leaves the core config valid.
+- `sites/vie/configuration/lovelace/dashboards.yaml` registers `lovelace` (Home, replaces the built-in Overview at `/lovelace`) and `tech-hub` (`require_admin: true`), both in YAML mode with `filename:` pointing into `dashboard_generated/dashboards/`.
+
+| Module                                         | Builds                                                                                           |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `__main__.py`                                  | The command line: `--site`, then `--out` or `--packages-out`, optional `--www-root`              |
+| `schema/spec.py`, `checks.py`, `entities.py`   | The strict spec, the cross-checks, the entity walk and the entries derived from the rooms        |
+| `build.py`                                     | Loads and validates the config, computes the build ID, writes every file                         |
+| `overview.py`, `energy.py`, `attention.py`     | The views of their name                                                                          |
+| `rooms/page.py`                                | Room page layout: hero, card rows of three, A/C, Power and Status                                |
+| `rooms/controls.py`, `climate.py`, `tables.py` | Light, shutter, toggle, media and washer cards; heroes and the A/C card; Power and Status tables |
+| `rooms/devices.py`                             | `DEVICE_KINDS`: which builder a device kind uses (card, Status row or both)                      |
+| `tech.py`                                      | The Tech Hub                                                                                     |
+| `cards.py`, `plotly.py`, `diorama.py`          | Shared button-card builders and style templates, the Plotly graph heroes, the weather diorama    |
+| `themes.py`, `theme/`                          | Page and section themes from the forked base theme                                               |
+| `backend.py`                                   | The backend package                                                                              |
+| `boot.py`, `js/`                               | The `origami_boot` template: the embedded scripts and the config they read (`js/README.md`)      |
+
+## Pages
+
+| Page      | Path                  | Content                                                                                                                            |
+| --------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Overview  | `/lovelace/overview`  | Greeting band with headline and status pill, weather diorama and detail tiles, Home table, power tile, room cards, source footer   |
+| Room      | `/lovelace/<id>`      | Greeting band, climate hero (Garden: the two station heroes), card rows, A/C, Power table, Status table                            |
+| Energy    | `/lovelace/energy`    | House power graph, the three source cards, Today and Devices tables                                                                |
+| Attention | `/lovelace/attention` | Every active alert, low batteries and maintenance, in lists that disappear when empty                                              |
+| Tech Hub  | `/tech-hub/tech-hub`  | Admin only: power graph, UPS, AdGuard, Z-Wave and Backup cards, unavailable devices, updates, missing entities, integration errors |
+
+- Room card rows follow `CARD_ORDER` in `rooms/page.py` (washer, media, lights, shutters, toggles), three cards per row; a kind moves to a new row unless it fits completely into the free slots. On phones the lights become half-width copies in the first light row.
+- Vacuum and printer devices are rows of the Status table, not cards.
+- The Overview and the Tech Hub end with the source link and the license name (AGPL-3.0 section 13).
+
+## Design Decisions
+
+Each entry gives the decision and its reason, and what was rejected where alternatives were weighed. Check here before changing a rule.
+
+### Config and Generator
+
+- One config with a strict schema. `sites/vie/dashboard/config.yaml` is data only; `schema/` rejects unknown keys, missing keys, wrong types, bad entity IDs, out-of-range numbers, invalid regular expressions and colors Home Assistant lacks, and reports every problem at once with its YAML path (`config.rooms[1].lights[1].entitty: unknown key, allowed: entity, hint, name`). A typo must fail at generate time, not as a blank card on a tablet. Rejected: hand-written views (the same logic drifted across a dozen tabs and every upgrade needed manual edits).
+- Cross-checks for facts stated twice (`schema/checks.py`):
+  - Safety: every smoke or leak sensor of `registry.safety` has a status row of its kind in its room and the other way round; a Z-Wave node of a safety sensor uses the same last-seen entity; every `registry.safety` and `registry.doors` entity has a status row in at least one room that lists a battery; safety sensors are distinct `binary_sensor` IDs, unique IDs are not reused, the three groups are distinct `group.` IDs and none would be empty.
+  - Doors and motion: a contact row is a door of `registry.doors` for that room and the other way round; `armed_motion` sensors are motion sensors of that room.
+  - Rooms: every room name in the registry names a room or tab; room IDs are not `overview`, `energy` or `attention`; every room has exactly one `summary` status row whose entity is its `safety` sensor; a battery belongs to one room; at most one printer, vacuum and washer per room; `registry.inverter.room` is `Energy`.
+  - Text: text that ends up in generated Jinja (room `name`, status `alert`, `registry.doors` names) holds no `{{`, `{%`, `{#`, trailing `{` or line break; quotes are fine.
+- No entity IDs in code. Python and JavaScript take every entity, name and map from the config; `test_code_has_no_entity_id_literals` scans the top-level modules, `schema/`, `rooms/` and `js/*.js`. The entity walk (`schema/entities.py`) finds every entity leaf of the spec, so a new entity key needs no list update; an unknown spec type raises instead of hiding entities.
+- Generated output is never committed: one source of truth, and the build ID tells which inputs wrote a file. Rejected: stored goldens and pixel diffs as a gate.
+- A failed render keeps the previous output. The generator exits 2 for a config problem (with every problem listed) and 1 with a traceback for any other error; callers treat any non-zero exit as a failure. `sync.sh` stages the render and the generated package in `.sync_staging` and swaps them in only after `check_config` passed; a failing generator fails the step and the live tree stays.
+- What is generated: both dashboards, the themes, the module list, and the backend package (list sensors, the house and room safety sensors, the three safety groups, the four fault entries of every plug and the battery list per room). Hand-written: the alarm and battery-low automations' sensor lists, the template sensors for energy, weather, washer, A/C and media, and everything else in `sites/vie/configuration/`.
+- Room safety sensors are generated so that a room's facts (smoke and leak sensors, contacts, armed motion sensors) live once in the config, and the room sensor, the house sensor's groups, the alert registry and the cross-checks cannot drift apart. The hand-written Jinja per room was the old source of drift: the same lists were copied up to six times across two files.
+- Safety sensors keep their original unique IDs as config data (`house.safety_unique_id`, `rooms[].safety_unique_id`), so the entity registry keeps history, names and customizations. A room without one gets a stable UUID5 derived from its `id`; changing the `id` then creates a new entity.
+
+### Button-Card JavaScript and the Alert Registry
+
+- [button-card](https://github.com/custom-cards/button-card) is a custom card whose fields are JavaScript templates. The cards compute headline, pill, grouping and alert state from live states, the time and the config, which native cards cannot template. Rejected: native cards with templated names (the hand-written version), a frontend module of our own (a restart per change, a second release channel).
+- One alert registry, `js/registry.js`, decides what needs attention, so the headline, the pill, the room tabs, Attention and the Tech Hub cannot disagree, and a rule takes its entity maps from the config instead of naming entities. Its maps come from `registry:`, its thresholds from `thresholds:`, its texts from `js/words.json`. A battery is a battery by one rule, `isBattery`: listed in `rooms[].batteries` or `registry.bat_names`, or `device_class: battery`, and no `registry.bat_skip` rule matches. A safety sensor that is missing from the states, unavailable or silent for `safety_silent_hours` reads as "no report", never as "all clear".
+- A failing rule is visible: the registry catches a throwing rule, logs `status rule failed` and adds a "Status check incomplete" alert; if every rule fails the cards show an orange "Status unavailable". The render gate treats those console warnings as errors.
+- Embedded, not loaded: `boot.py` concatenates the files of `SOURCES` and the config JSON into the variable `boot` of the button-card template `origami_boot` at dashboard level, so a change ships with the dashboard file (no module, no `/local` cache, no restart). The variable has `force_eval: true`, the documented button-card way to run code on every render: it runs before the fields of each card that uses the template and publishes `window.Origami`. A field takes only the helpers it names (`view_field` in `boot.py`). The validator requires `force_eval` and rejects a field that reads `window.Origami` outside a card with the template or a card nested in one. Rejected: a `variables.boot;` prefix and the full helper list in every field (a fifth of the Home file). The embedding rules are in `js/README.md`.
+- Shared style templates: `share_styles` in `cards.py` runs on each built dashboard and moves the leading constant style rules that two or more button-cards repeat into a template `origami_style_<hash>`; a card then lists it after `origami_boot` and keeps only the rules from its first JavaScript rule on. button-card v7 merges templates before the card and joins style lists template first, so the merged styles keep their order and stay the same (only the render gate proves it); a builder keeps writing its full style lists. The Plotly graph card's height is not a shared style template: `share_styles` moves only leading constant style rules of button-cards, and the hero cards carry two static Plotly configs, `spark` and `sparkp`, hidden by CSS. It cut the Home file from 775 KB to 595 KB. Rejected: a hand-written template per card kind (a second copy of every style constant), YAML anchors (Home Assistant expands them, so the config the browser loads stays the same size).
+- No `triggers_update`: button-card v7 ignores it and re-renders a card when an entity its templates read changes.
+- One view per update: `window.Origami.view(states, hass)` is memoized per pair of `states` and `hass` objects, so the fields of one update share one registry run, one battery scan and one set of helpers.
+
+### Tablets Reload Themselves
+
+- `origami_boot` asks the server for the live `origami_version` (websocket `lovelace/config` with `force: true`) once per page load and again when the page becomes visible after at least 10 minutes, and reloads the page on a mismatch.
+- At most one reload per live version (`sessionStorage` key `origami_reload`), so a tablet that keeps getting a cached file cannot loop; a failed call or a missing key never reloads.
+- YAML dashboards re-read their file when its modification time changes; a deploy swaps in freshly written files, so they carry a new modification time. Rejected: a version sensor, polling every minute, a manual refresh after each deploy.
+
+### Theme and Look
+
+- Origami fork: `scripts/dashboard/theme/origami.yaml` is a one-time fork of [hazymorning/origami](https://github.com/hazymorning/origami) V3.0 (AGPL-3.0); upstream is not tracked. The repository is AGPL-3.0 because of it; `NOTICE`, the header of the theme file, the source link on the Overview and Tech Hub and the notice guard (`.ci/lint/notice_guard.py`) keep that complete.
+- `origami_page` is the base plus `theme/page.yaml` (status tokens, light and dark palettes, diorama paper colors); every view uses it. Four section themes from `themes.py` set row heights, gaps and the shared text sizes.
+- Theme tokens only: `card-mod` targets frontend internals that change between releases, and tokens keep light and dark consistent. The validator checks the generated output only: it rejects any `card-mod` and, outside the generated `themes/` folder, a hex value in a color-like property (`color`, `background`, `fill`, `stroke`, `border`, `shadow`, `outline`, `gradient`, or a `--custom` property).
+- The [Plotly graph card](https://github.com/dbuezas/lovelace-plotly-graph-card) draws every graph: the owner prefers a maintained standard component to hand-made charts. Rejected: a hand-drawn SVG energy graph and the native sensor card with a scaled-box trick.
+- The Overview weather is the [origami_weather](https://github.com/hazymorning/origami_weather) card with the Origami diorama images, configured by `diorama.yaml`.
+- The scripts rely on the frontend internals `HUI-SECTION`, `home-assistant.hass`, `location-changed` and `history.pushState`; they are not a public API, so the render gate opens every page on all three channels.
+
+### Lights
+
+- Every light listed on a room page counts in that room's Overview card. Living Room lists the two hallway lights (`switch.fds1_2`, `switch.fs4_1`) as well, so they count there and in Hallways. The Rooms heading counts each light once.
+- Lights are relay switches (`switch.fs*_1`, `switch.fds*_*`), not `light.*`.
+- Garden: only `switch.fds4_2` (Pergola) is a light; `switch.fds3_2` is a wall switch that `automation/switch_passthrough/garden_switch_1_to_outlet.yaml` mirrors into it.
+- Kitchen: the dashboard uses `switch.fs12_1`, never the wall switch `switch.fs9_1`, which `automation/switch_passthrough/kitchen_switch_to_light.yaml` mirrors into it.
+
+### Alerts and Backend Sensors
+
+- Dashboard-critical alerts never depend on backend list sensors: smoke, leak, alarm, doors, batteries, faults and maintenance come from live states in the registry. The list sensors are trigger-based and feed only the Tech Hub.
+- Low batteries come from the registry, not a sensor: the pill, the room pages, Attention and the Tech Hub need the same per-room, real-time list, and a second source could disagree. The old `sensor.house_battery_status` was removed.
+- Ignore rules live in the config, so a new orphan or flaky entity is one line, not a template edit. The safety sensors of `registry.safety` are always skipped by the unavailable list, because the registry already reports them as "no report".
+- Safety sensors are state-based and react at once; the house sensor reads the three generated groups with `expand()` and reports "Safety groups missing" instead of "All clear" while a group is empty.
+- One alarm blueprint, `common/configuration/blueprints/automation/security/alarm.yaml`, with a `kind` input (`flood`, `smoke`); `automation/security/flood.yaml` covers both leak sensors (kitchen sink `ffs1`, utility room `ffs2`).
+- OIDC login (`packages/auth_oidc.yaml`) uses `require_existing_user: true`: SSO links to existing users and never creates one.
+
+### Deploy and Availability
+
+The order of priority is Home Assistant core and its automations, then the startup path, then the nightly sync, then the dashboard. Dashboard breakage may last; breakage of the first three must not. The run-by-run behavior is under [Deploying](#deploying).
+
+- Stage, check, swap: `sync.sh` builds the whole tree in `.sync_staging`, runs `check_config` on it (Home Assistant can only check a complete config folder, so the live entries the tree does not manage are symlinked in) and only then renames the managed top-level entries into `/config`. A failed step or check leaves `/config` untouched. Rejected: swap, check, then restore a snapshot (a second copy of the config and a set of unconfirmed paths to keep), and `rm -rf` plus copy (a window with no config).
+- Default restart: a changed path outside the `NO_RESTART` list in `sync.sh` restarts Home Assistant; a missed reload is worse than an extra restart.
+- The marker `restart_needed` is written at the swap and deleted by `sync.sh started` when Home Assistant starts, so a restart that never happened is posted again by every later run.
+- REST, not a webhook: `shell_command` has a 60 s limit, so the nightly sync runs detached and talks to Home Assistant itself with a long-lived token (secret `sync_ha_token`): it sets `input_datetime.sync_last_result` and posts `homeassistant.restart`. Failures go straight to ntfy.
+- Watchdog on a helper: every run sets the helper, so a sync that never ran or could not report (no token, Home Assistant unreachable) shows as one alarm.
+- Startup never fails the pod: `sync.sh true` always exits 0, makes no REST call and leaves the live tree as it was on any error. It cannot report a Home Assistant that does not boot, since there is nothing to post to; the owner's monitoring outside Home Assistant covers that.
+- Components keep the previous version, so a tablet with an old dashboard still finds its module files.
+- No fallbacks that hide errors: errors go to ntfy or the log; nothing switches silently to a degraded mode.
+
+### Components
+
+- Cards, the font and the diorama images are downloaded at deploy time from `common/components/components.yaml` and never committed. Entries pin a version plus a digest (file SHA-256 or tag commit SHA); the Plotly card's release assets are checked against the digests the GitHub API returns.
+- Renovate keeps the versions current. The shared Renovate config merges patch and minor updates on a green gate and leaves major updates to review, for frontend components (`target: www_components`) and integrations (`target: custom_components`) alike. A new component needs a `# renovate:` comment directly above its `target:` and `version:` lines (add `versioning=loose` for tags with an uppercase `V`), nothing else.
+- Load only what the dashboard uses; this is enforced by review only. Never add:
+  - `vacuum-card` (denysdovhan): registers `ha-icon-button` a second time and breaks the whole frontend, every dashboard included (upstream issue 699).
+  - `timer-bar-card` (rianadon): with it loaded, a normal reload with the service worker active opened `/home/overview` instead of this dashboard (found by testing module sets on 2026-11-25).
+  - Any card the generated output does not use: each module costs load time and can break the whole frontend.
+
+### CI and Tooling
+
+- A render gate on every Home Assistant channel, because frontend and card upgrades are the main breakage risk and Renovate merges updates on a green gate ([Checks and the Render Gate](#checks-and-the-render-gate)).
+- pytest with pytest-playwright and the system Chrome: one language for the generator and its gate, and maintained runners, fixtures and failure screenshots instead of a hand-written harness. Rejected: `puppeteer-core` with a second dependency tree.
+- Node for the browser scripts: ESLint and the Node test runner for `js/`, and `mise run test:python`, which syntax-checks the generated JavaScript fields with Node.
+- mise as the single tool source: `mise.toml` pins the tools and defines every task, pre-commit hooks and workflows call the same tasks, and the Python pin follows the pod's Home Assistant image so tests run on the production version.
+
+## Config Reference
+
+Everything a page shows is config: a light, shutter, plug, device, room, status row, battery, alert, threshold or ignore rule is an entry in `sites/vie/dashboard/config.yaml`. Only a new kind of card is code ([Add a New Card Kind](#add-a-new-card-kind)); a smoke, leak or alerting battery also needs an automation entry (see its recipe).
+
+| Section           | Holds                                                                                                                                    |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `dashboard`       | Title, Attention path, the empty headline phrase, the source URL of the footer                                                           |
+| `weather`         | The weather entity of the diorama and detail tiles                                                                                       |
+| `thresholds`      | The limits below                                                                                                                         |
+| `ignore`          | What the Tech Hub lists skip: `entities`, `platforms`, `patterns`, `restored_patterns`, `night_platforms`                                |
+| `registry`        | Every map the alert registry reads (below)                                                                                               |
+| `weather_details` | Today's low and high, the update time, the stale flag                                                                                    |
+| `outdoor`         | Exactly two weather stations (the Garden shows them as halves)                                                                           |
+| `house`           | A/C summary, grid import and export power, outside temperature, the house safety sensor and its unique ID                                |
+| `energy`          | Solar and grid sensors of the Energy page and its device list                                                                            |
+| `tech`            | The Tech Hub cards: power, UPS load, AdGuard, backup (`backup_max_hours` 1 to 720), Z-Wave nodes, integration states, `row_cap` 1 to 100 |
+| `rooms`           | One entry per room page, in tab order                                                                                                    |
+
+Thresholds and their allowed ranges: `battery_low_percent` and `device_low_percent` 1 to 99 (in %), `grace_minutes` 0 to 1440 and `list_interval_minutes` 1 to 59 (in min), `maintenance_due_hours` and `safety_silent_hours` 1 to 720 (in h), `comfort.cold_c` and `warm_c` 0 to 40 (in °C), `comfort.dry_pct` and `humid_pct` 0 to 100 (in %), `list_cap` 1 to 100.
+
+A room entry, with every key it may have (values are descriptions):
 
 ```yaml
-theme: family_dashboard
-type: sections
-max_columns: 3
+- id: lowercase id and URL path (not overview, energy or attention)
+  name: display name, also the name the registry uses for this room
+  icon: mdi icon of the tab and the Overview card
+  color: Home Assistant color name of the card well (e.g. amber, deep-orange)
+  safety: entity ID of the generated room safety sensor (binary_sensor.<id>_safety_status)
+  safety_unique_id: unique ID of that sensor (optional, default: derived from id)
+  outdoor: true for the Garden: station heroes instead of the room hero (optional)
+  climate: {temperature: sensor, humidity: sensor} (optional, no hero without it)
+  armed_motion: motion sensors that alarm while the alarm is armed away (optional)
+  batteries: battery entities of the room, each in one room only (optional)
+  lights: list of {name, entity, hint (optional text after On or Off)}
+  shutters: list of {name, entity, named (optional: show the name for a single shutter)}
+  ac: {entity: climate entity, inside: inside temperature sensor} (optional)
+  plugs: list of {name, entity, power, fault_prefix, toggle, icon, color}
+  devices: list of devices, tagged by kind: media, vacuum, printer, toggle, washer
+  attn: list of {entity, rules: [{states, text, tone: info|warn|bad}]} for the Overview card text (optional)
+  status: list of {kind: smoke|leak|contact|lock|motion|summary, name, entity, alert (optional)}, exactly one summary row
 ```
 
-Every group of cards is a **section** (a white panel) with a **heading** as
-its first card:
+`registry` keys: `presence`, `frontdoor_room`, `tabs` (Attention and Tech Hub tab names), `kinds` (labels of smoke and leak), `pill` (alarm, lock, the three generated groups, sun), `safety` (smoke and leak sensors with room, kind and last-seen entity), `doors`, `motion`, `ups`, `bat_names`, `bat_skip`, `faults`, `maint`, `washer`, `inverter`. The generator adds `bat_rooms` (from `rooms[].batteries`) and the plug faults before it hands the registry to the scripts (`js/README.md`).
 
-```yaml
-  - type: grid
-    background:
-      opacity: 100
-    column_span: 1
-    cards:
-      - type: heading
-        heading: LIGHTING
-        heading_style: subtitle
-      # ... cards
-```
+Maintenance items (`registry.maint`) by kind:
 
-- Heading text is written in **capitals**; `heading_style: subtitle` makes it
-  small and grey. Do not use the section `title:` key.
-- `background: opacity: 100` is required; without it the white panel is not
-  drawn.
-- `column_span` is 1, 2 or 3 (a third, two thirds or full width).
+- `left`: a time-left sensor; due below `maintenance_due_hours`.
+- `pct`: a percent sensor; low below `battery_low_percent`.
+- `flag`: a binary sensor; on shows `value`.
+- `bad`: any state not in `ok`.
 
-### Grid units
-
-Each unit of `column_span` provides 12 grid columns. Card widths are set with
-`grid_options.columns`:
-
-| Section `column_span` | Grid columns | Full width   | Half | Third | Quarter | Sixth |
-| --------------------- | ------------ | ------------ | ---- | ----- | ------- | ----- |
-| 1                     | 12           | `full` or 12 | 6    | 4     | 3       | 2     |
-| 2                     | 24           | `full` or 24 | 12   | 8     | 6       | 4     |
-| 3                     | 36           | `full` or 36 | 18   | 12    | 9       | 6     |
-
-These fractions are desktop maths. Which of them to actually use is decided
-by the [Width rule](#width-rule): only 6, 12 and full.
-
-### Two themes: panels and chips
-
-| Theme                                      | Card background                      | Use for                                                                                                 |
-| ------------------------------------------ | ------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| `family_dashboard` (view default)          | Same as the panel: rows look flat    | Lighting, air conditioner, climate, media, vacuum, forecast, gauges, solar, energy flow                 |
-| `family_dashboard_chips` (set per section) | Slightly darker: each card is a chip | Sections with several peer items that must read as separate: security, shutters, safety, battery levels |
-
-Apply the chip theme on the section:
-
-```yaml
-  - type: grid
-    theme: family_dashboard_chips
-    # ...
-```
-
-### Colour palette
-
-The palette is defined **once** in `themes.yaml`, per mode. Each colour is
-emitted twice because two systems read it: Home Assistant uses
-`<name>-color` (hex) and Mushroom uses `rgb-<name>` (comma-separated RGB).
-Both must always carry the same colour.
-
-| Token    | Light     | Dark      | Meaning                                              |
-| -------- | --------- | --------- | ---------------------------------------------------- |
-| `blue`   | `#3b73c4` | `#78a0dc` | Temperature, shutters, house consumption, primary    |
-| `green`  | `#1f9d68` | `#5dba8f` | Good, all clear, humidity, grid export               |
-| `amber`  | `#c98a1d` | `#c29a5e` | Lights, solar, sun                                   |
-| `orange` | `#d97a2b` | `#d98c5f` | Attention (something open), medium battery           |
-| `red`    | `#d1404b` | `#e07a82` | Alert (smoke, leak, alarm), grid import, low battery |
-| `purple` | `#7658e0` | `#a394e3` | Media, special modes (presence simulation)           |
-| `grey`   | `#8a8e97` | `#7d828c` | Neutral, inactive                                    |
-
-`yellow` and `deep-orange` are mapped to amber and orange, so Home Assistant's
-default battery colours also follow the palette.
-
-Rules:
-
-- In views, use colour **tokens** (`color: amber`, `icon_color: green`) for
-  tiles and Mushroom, and `var(--<name>-color)` for custom cards that take CSS
-  colours (gauge, sankey). **Never** put hex colours into views.
-- Dark mode uses softer, desaturated tones; saturated colours glare on dark
-  backgrounds.
-
-### Surfaces and contrast
-
-| Surface                                                                  | Light     | Dark      |
-| ------------------------------------------------------------------------ | --------- | --------- |
-| Page (`primary-background-color`)                                        | `#e6e9ee` | `#121418` |
-| Panel (`ha-section-background-color`)                                    | `#ffffff` | `#23262c` |
-| Chip (`card-background-color` in the chip theme, `mush-chip-background`) | `#f1f3f6` | `#30333b` |
-
-The top bar (`app-header-background-color`) uses the panel colour, so it never
-looks lighter than the page.
-
-Target contrast ratios (WCAG formula): page to panel about 1.22, panel to chip
-between 1.11 and 1.20 and always **below** page to panel, so chips never
-outshine their panel. Text stays at least 4.5:1 on every surface. Re-check
-these ratios after changing any surface colour.
-
-Global theme settings: `ha-card-border-width: 0px`, `ha-card-box-shadow: none`
-(flat rows) and `ha-section-border-radius: 20px`.
-
-## Layout rules
-
-### Room views
-
-Every room tab follows the same shape, so the same things sit in the same
-places in every tab:
-
-1. **Row 1**: **Lighting**, then **Air conditioner**, then **Climate** where
-   present (Garden: **Weather station**). Rooms without either use a
-   full-width Lighting row with the lights side by side.
-2. Extra controls, only where they exist, as a full-width row: **Devices**
-   (Living Room: media system and vacuum), **Washing machine** (Utility).
-3. **The slot row**: **Shutters** (left, span 1) and **Safety** (right,
-   span 2). Rooms without a shutter put their other room control in the left
-   slot (Hallways: **Front door**, with the lock, the keypad chirps and the
-   presence simulation switch). Multiple shutters stack in the slot.
-4. **Battery levels**: always its own full-width last row, always chip theme.
-
-Controls come first, status last. Safety is what people act on; batteries are
-maintenance that is glanced at now and then, so they are never mixed into the
-Safety row.
-
-Row layout per room (numbers are `column_span` values):
-
-| Room            | Row 1                         | Row 2                  | Row 3                                | Row 4     |
-| --------------- | ----------------------------- | ---------------------- | ------------------------------------ | --------- |
-| Office, Bedroom | Lighting 1, A/C 1, Climate 1  | Shutters 1, Safety 2   | Battery 3                            |           |
-| Tea Room        | Lighting 1, Climate 2         | Shutters 1, Safety 2   | Battery 3                            |           |
-| Living Room     | Lighting 1, A/C 1, Climate 1  | Devices 3              | Shutters 1 (three stacked), Safety 2 | Battery 3 |
-| Bathrooms       | Lighting 3                    | Shutters 1, Safety 2   | Battery 3                            |           |
-| Utility         | Lighting 3                    | Washing machine 3      | Shutters 1, Safety 2                 | Battery 3 |
-| Hallways        | Lighting 3                    | Front door 1, Safety 2 | Battery 3                            |           |
-| Garden          | Lighting 1, Weather station 2 | Shutters 1, Safety 2   | Battery 3                            |           |
-
-Panels end where their content ends; Home Assistant does not stretch panels
-in a row to equal height.
-
-### Width rule
-
-On phones every section collapses into one column with a **12-unit** grid,
-whatever its `column_span`. Card widths then behave differently:
-
-- Widths of 12 or more (`12`, `24`, `36`, `full`) become one full row.
-- Widths below 12 keep their absolute size.
-
-Therefore only use widths that also work on a 12-unit grid:
-
-- `6`: two per row on phones.
-- `12` or `full`: one per row on phones.
-- Anything of 12 or more that should span the whole phone width.
-
-Never use `8` or `9`; they leave ragged rows on phones. Width 6 is used for
-compact strips such as the Overview's four Security summaries (one row on
-desktop, 2×2 on phones); sensor tiles use 12 (see
-[Card widths inside sections](#card-widths-inside-sections)).
-
-### Card widths inside sections
-
-Tile widths are **consistent across tabs**: the same kind of tile has the same
-size in every room. Panels wrap rather than stretch tiles, and a single tile
-keeps its standard width.
-
-| Card                                                        | Width                                                                         |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Lights in a span-1 Lighting panel; A/C; Climate; Front door | `columns: full` (stacked)                                                     |
-| Lights in a full-width Lighting row; Devices                | 12 (a third of the page)                                                      |
-| Shutters                                                    | 12 (full in the span-1 slot, stacked when several)                            |
-| Safety sensors                                              | **always 12** (two per row in the span-2 Safety panel, one per row on phones) |
-| Security alarm and front door (Overview)                    | 12                                                                            |
-| Security summaries (Overview)                               | 6 (four in one row on desktop, 2×2 on phones)                                 |
-| Temperature rings                                           | 6 (12 in Garden)                                                              |
-| Battery levels                                              | 6 (six per row, two on phones)                                                |
-
-### Status pill row
-
-A section's status pill sits on its **own full-width row directly under the
-heading**, left-aligned, on every device: heading, then status, then content.
-The pill is a `mushroom-chips-card` with `alignment: start` and
-`columns: full`; the heading has no `grid_options`.
-
-This keeps the pill correct on phones and aligns all headings on desktop.
-Sections placed side by side on desktop either both have a pill row or both
-have none, so their heights stay equal (Security and Forecast, Indoor climate
-and Weather station).
-
-## Component catalogue
-
-Copy these patterns exactly; only change entity, name and width.
-
-### Light or switch with toggle
-
-```yaml
-      - type: tile
-        entity: switch.fs7_1
-        name: Office
-        icon: mdi:lightbulb
-        color: amber
-        features_position: inline
-        features:
-          - type: toggle
-        grid_options:
-          columns: full
-```
-
-For non-light switches, change `icon` and `color` (media uses
-`mdi:television-play` and `purple`).
-
-### Shutter
-
-```yaml
-      - type: tile
-        entity: cover.office
-        name: Office
-        color: blue
-        features_position: inline
-        features:
-          - type: cover-open-close
-        grid_options:
-          columns: 12
-```
-
-Only open, stop and close are shown. Position and tilt sliders open in the
-more-info dialog on tap, for every cover, whether or not it supports tilt.
-
-### Air conditioner
-
-```yaml
-      - type: tile
-        entity: climate.office_air_conditioner
-        name: Office
-        features:
-          - type: climate-hvac-modes
-            style: icons
-          - type: climate-fan-modes
-            style: dropdown
-          - type: target-temperature
-        grid_options:
-          columns: full
-```
-
-The fan-mode row makes the A/C tile exactly as tall as the two climate tiles
-next to it. Only add `climate-fan-modes` if the entity supports fan modes
-(`supported_features` bit 8).
-
-### Climate (temperature and humidity)
-
-```yaml
-      - type: tile
-        entity: sensor.office_office_temperature_humidity_temperature
-        name: Temperature
-        icon: mdi:thermometer
-        color: blue
-        features:
-          - type: trend-graph
-            hours_to_show: 24
-            detail: false
-        grid_options:
-          columns: full
-```
-
-The humidity tile is identical with `name: Humidity`,
-`icon: mdi:water-percent` and `color: green`. Use a dedicated room sensor,
-never the temperature reported by an air conditioner or a leak sensor.
-
-### Safety sensor
-
-```yaml
-      - type: tile
-        entity: binary_sensor.ass1_smoke_detected
-        name: Smoke
-        grid_options:
-          columns: 12
-```
-
-No `color`: binary sensors are coloured by Home Assistant from their device
-class (red for smoke or moisture when triggered, neutral when clear).
-
-### Battery
-
-```yaml
-      - type: tile
-        entity: sensor.ass1_battery
-        name: Smoke
-        grid_options:
-          columns: 6
-```
-
-Use percentage battery sensors. For devices that only expose a binary battery
-sensor (`device_class: battery`, `on` means low), use the binary sensor; it
-shows "Normal" or "Low".
-
-### Status pill card
-
-```yaml
-      - type: heading
-        heading: SAFETY
-        heading_style: subtitle
-      - type: custom:mushroom-chips-card
-        alignment: start
-        chips:
-          - type: template
-            entity: binary_sensor.office_safety_status
-            content: "{{ state_attr('binary_sensor.office_safety_status', 'summary') }}"
-            icon: "{{ state_attr('binary_sensor.office_safety_status', 'icon') }}"
-            icon_color: >-
-              {% if is_state('binary_sensor.office_safety_status', 'on') %}red
-              {% elif state_attr('binary_sensor.office_safety_status', 'summary') != 'All clear' %}orange
-              {% else %}green{% endif %}
-            tap_action:
-              action: more-info
-        grid_options:
-          columns: full
-```
-
-Colour logic: red when the sensor is `on`; orange when it is `off` but the
-summary is not "All clear"; green otherwise. The pill itself only reads the
-sensor; all logic lives in `safety_status.yaml`.
-
-Pill text is always neutral; only the icon is coloured. Coloured text fails
-contrast on the pill background (green 3.1:1, blue 4.2:1; 4.5:1 is needed).
-
-### Temperature ring (Overview and Garden)
-
-```yaml
-      - type: custom:modern-circular-gauge
-        entity: sensor.office_office_temperature_humidity_temperature
-        name: >-
-          {%- set m = states('climate.office_air_conditioner') -%}
-          {%- set w = {'cool': 'Cooling', 'heat': 'Heating', 'dry': 'Drying',
-          'fan_only': 'Fan only', 'heat_cool': 'Auto', 'auto': 'Auto'} -%}
-          Office{{ ' · ' ~ w[m] if m in w else '' }}
-        min: 15
-        max: 28
-        show_icon: false
-        gauge_foreground_style:
-          color: 'var(--blue-color)'
-        gauge_background_style:
-          color: var(--divider-color)
-        secondary:
-          entity: sensor.office_office_temperature_humidity_humidity
-        grid_options:
-          columns: 6
-          rows: 3
-```
-
-The templated `name` is the ring label: the room name while the room's air
-conditioner is off, "Office · Cooling" while it runs. Because it is part of
-the ring, it can never detach from it. Rooms without an air conditioner use a
-plain `name: Tea Room`.
-
-Ranges: indoor 15 to 28 °C, outdoor 5 to 35 °C. The solar gauge uses
-`var(--amber-color)`, 0 to 5000 W, and no secondary.
-
-Humidity is shown **as text only** (the `secondary` entity, under the
-temperature). Do not add `show_gauge: outer`: that mode draws the dot on the
-temperature ring **using the temperature's `min` and `max`** and ignores the
-secondary `min` and `max`, so every humidity value lands at the end of the
-ring. Only `show_gauge: inner` has its own scale (a second, inner ring).
-
-### A/C summary pill (Indoor climate)
-
-```yaml
-      - type: custom:mushroom-chips-card
-        alignment: start
-        chips:
-          - type: template
-            entity: sensor.house_ac_status
-            content: "{{ state_attr('sensor.house_ac_status', 'summary') }}"
-            icon: "{{ state_attr('sensor.house_ac_status', 'icon') }}"
-            icon_color: "{{ 'blue' if states('sensor.house_ac_status') | int(0) > 0 else 'grey' }}"
-            tap_action:
-              action: more-info
-        grid_options:
-          columns: full
-```
-
-Division of labour: the pill says **what** is happening overall (counts per
-mode, never room names), the ring labels say **where**. Icon shape carries
-the mode (snowflake: cooling only, flame: heating only, A/C icon: mixed or
-off); colour carries the state (grey: all off, blue: anything running). The
-worst case with three units is 34 characters and always fits a phone.
-
-### Battery summary (Security)
-
-```yaml
-      - type: custom:mushroom-template-card
-        entity: sensor.house_battery_status
-        primary: Batteries
-        secondary: "{{ state_attr('sensor.house_battery_status', 'summary') }}"
-        icon: "{{ 'mdi:battery-alert' if states('sensor.house_battery_status') | int(0) > 0 else 'mdi:battery' }}"
-        icon_color: "{{ 'orange' if states('sensor.house_battery_status') | int(0) > 0 else 'green' }}"
-        tap_action:
-          action: more-info
-        grid_options:
-          columns: 6
-```
-
-### Conditional banner (presence simulation)
-
-```yaml
-  - type: grid
-    background:
-      color: purple
-      opacity: 25
-    column_span: 3
-    visibility:
-      - condition: state
-        entity: switch.presence_simulation
-        state: "on"
-    cards:
-      - type: heading
-        heading: PRESENCE SIMULATION
-        heading_style: subtitle
-      - type: tile
-        entity: switch.presence_simulation
-        name: Presence simulation is on
-        icon: mdi:account-clock
-        color: purple
-        state_content:
-          - state
-          - last_changed
-        features_position: inline
-        features:
-          - type: toggle
-        grid_options:
-          columns: full
-```
-
-- **Section visibility** shows the whole row only while the switch is on;
-  when it is off, the row disappears without leaving a gap.
-- **Tinted section background** (`color` plus `opacity`) instead of a
-  gradient: gradients would need custom CSS. The colour is a palette token,
-  so it follows light and dark mode.
-- **Purple** marks a special mode. It is not one of the status colours
-  (green, orange, red), so the band never reads as an alarm.
-- `state_content: [state, last_changed]` shows how long the simulation has
-  been running; the inline toggle switches it off.
-- The banner is the first section of the Overview. Use the same pattern for
-  any future mode that should be impossible to overlook while it is active.
-
-### Status pills with conditional chips (washing machine)
-
-```yaml
-      - type: custom:mushroom-chips-card
-        alignment: start
-        chips:
-          - type: template
-            entity: sensor.washing_machine_status
-            content: "{{ states('sensor.washing_machine_status') }}"
-            icon: "{{ state_attr('sensor.washing_machine_status', 'icon') }}"
-            icon_color: "{{ state_attr('sensor.washing_machine_status', 'color') }}"
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: binary_sensor.washing_machine_active
-                state: "on"
-              - condition: state
-                entity: sensor.lg_washer_temperature
-                state_not: unknown
-            chip:
-              type: template
-              icon: mdi:thermometer
-              icon_color: grey
-              content: "{{ states('sensor.lg_washer_temperature') | int }} °C"
-          # further conditional chips: Done at, spin, course, Pre-wash, Intensive
-        grid_options:
-          columns: full
-```
-
-- A device panel can consist of **only a pill row**: one line on desktop,
-  wrapping on phones, and the same height whether idle or running.
-- **The first pill is the coloured status**; data pills are neutral
-  (`icon_color: grey`), so the status always leads.
-- Conditional chips use the current `condition: state` format. They are
-  evaluated by Home Assistant's own conditional logic.
-
-### Solar half block (Now and Today)
-
-```yaml
-      - type: vertical-stack
-        grid_options:
-          columns: 18
-        cards:
-          - type: heading
-            heading: NOW
-            heading_style: subtitle
-          - type: horizontal-stack
-            cards:
-              - type: markdown
-                content: " "
-              - type: custom:modern-circular-gauge
-                entity: sensor.pv_power_photovoltaics_fronius_power_flow
-                name: Solar
-                min: 0
-                max: 5000
-                show_icon: false
-                gauge_foreground_style:
-                  color: 'var(--amber-color)'
-                gauge_background_style:
-                  color: var(--divider-color)
-              - type: markdown
-                content: " "
-          - type: horizontal-stack
-            cards:
-              - type: tile
-                entity: sensor.solar_own_use_power
-                name: Own use
-                icon: mdi:home-lightning-bolt
-                color: amber
-                vertical: true
-              # Exporting and Importing tiles follow the same pattern
-```
-
-Why it is built like this:
-
-- **One stacked card per half** keeps each block together: on phones the
-  whole Now block comes before the whole Today block. Separate cards in the
-  section grid would interleave on phones.
-- **The gauge sits between two empty Markdown cards**, one on each side. The
-  gauge sizes itself by width and has no size option; inside a stack nothing
-  limits it, so on its own it would fill the whole half. A horizontal stack
-  splits its width equally, so the gauge gets one third. One fifth was tried
-  and rejected: the gauges became too small on phones and their names were
-  cut off. The empty cards are invisible because cards have no border and the
-  panel's background.
-- **Gauge names are short** ("Solar", "Produced"): the NOW and TODAY headings
-  already carry the time range, and longer names get cut off on phones.
-- **Vertical tiles** fit three items side by side, even on phones. Keep tile
-  names short ("Own use", not "Used at home"): on phones each tile is about
-  115 px wide.
-
-## Views
-
-Tabs in order (defined in `ui-lovelace.yaml`): Overview, Living Room, Office,
-Tea Room, Bedroom, Bathrooms, Hallways, Garden, Utility. Combined tabs:
-Living Room includes the kitchen, Bathrooms includes the toilet, Hallways
-includes the entrance room, Utility includes the storage room.
-
-### Overview
-
-| Row | Sections (`column_span`)                         | Content                                                                                                                                                                                                                                                                                             |
-| --- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0   | Presence simulation (3), only while it is on     | Purple band with one tile: "Presence simulation is on", time since it started, inline toggle to switch it off                                                                                                                                                                                       |
-| 1   | Security and safety (2), Outdoor forecast (1)    | Status pill `binary_sensor.house_safety_status`; alarm and front door tiles; smoke, water leak, doors and batteries summaries. Forecast: sunrise or sunset pill plus a data-age pill ("Updated 10:00", orange when stale), condition row with today's low and high, humidity, pressure and wind row |
-| 2   | Washing machine (3), only during an active cycle | One row: status, end time, temperature and spin; tapping it opens the Utility tab                                                                                                                                                                                                                   |
-| 3   | Indoor climate (2), Weather station (1)          | A/C summary pill `sensor.house_ac_status`; one ring per room sensor with a templated A/C label. Temperature difference pill; South and North rings                                                                                                                                                  |
-| 4   | Solar and energy (3)                             | Two half blocks, **Now** and **Today**: each a gauge (solar power in W, produced today in kWh) and one row of three vertical tiles (own use, exported, imported)                                                                                                                                    |
-| 5   | Energy flow (3)                                  | Sankey: Solar and Grid import into House and Grid export                                                                                                                                                                                                                                            |
-
-The smoke, water leak and doors summaries count the members of the safety
-groups in `group/safety.yaml`; tapping one opens the group with its members.
-The batteries summary reads `sensor.house_battery_status` and needs no list.
-
-The sankey's House node is computed as solar plus import minus export
-(`add_entities` and `subtract_entities`). Do not replace it with
-`remaining_parent_state`; that rendered only the export branch.
-
-### Room tabs
-
-See [Layout rules](#layout-rules) for the order and the
-[Entity inventory](#entity-inventory) for the exact content of each tab.
-Office is the smallest complete example of the pattern.
-
-## Safety status sensors
-
-`sites/vie/configuration/template/safety_status.yaml` defines one template
-binary sensor per scope: one for the whole house (used on Overview) and one
-per room that has safety-relevant sensors. Each drives one status pill.
-
-### Contract
-
-Every safety status sensor has:
-
-| Field                | Value                                                                                    |
-| -------------------- | ---------------------------------------------------------------------------------------- |
-| `name`               | `"<Scope>: Safety Status"`                                                               |
-| `default_entity_id`  | `binary_sensor.<scope>_safety_status`                                                    |
-| `unique_id`          | A random UUID4, generated once and **never changed**                                     |
-| `device_class`       | `safety` (`on` means unsafe; Home Assistant colours it red)                              |
-| `state`              | `on` when any **alarm** entity is `on`                                                   |
-| `icon`               | `mdi:alert` for an alarm, `mdi:door-open` for an attention item, else `mdi:shield-check` |
-| `attributes.summary` | Human text: the first matching item in priority order, else exactly `All clear`          |
-
-The pill turns orange whenever the sensor is `off` and `summary` is not
-exactly `All clear`, so this text must stay byte-identical.
-
-### Classification of entities
-
-| Class     | Entities                                 | Effect                                     |
-| --------- | ---------------------------------------- | ------------------------------------------ |
-| Alarm     | Smoke, water leak, triggered alarm panel | `state: on`, red pill, `mdi:alert`         |
-| Attention | Door or window contacts (open)           | `state: off`, orange pill, `mdi:door-open` |
-| Ignored   | Motion, occupancy, tamper, batteries     | Not part of the status                     |
-
-Motion counts only in the special case where it is a security signal: the
-Bathrooms sensor raises an alarm for motion while the alarm panel is
-`armed_away`. Motion in normal use must never colour a pill.
-
-Priority of `summary` texts: alarm panel triggered, then smoke, then leak,
-then open contacts, then `All clear`.
-
-### Room sensor template
-
-```yaml
-    - unique_id: 5d0e9f0a-3a41-4f7e-9d0b-0f6c1f5e2a11
-      name: "Office: Safety Status"
-      default_entity_id: binary_sensor.office_safety_status
-      device_class: safety
-      state: >-
-        {{ ['binary_sensor.ass1_smoke_detected'] | select('is_state', 'on') | list | count > 0 }}
-      icon: >-
-        {% if ['binary_sensor.ass1_smoke_detected'] | select('is_state', 'on') | list | count > 0 %}mdi:alert
-        {% else %}mdi:shield-check{% endif %}
-      attributes:
-        summary: >-
-          {% if is_state('binary_sensor.ass1_smoke_detected', 'on') %}Smoke detected
-          {% else %}All clear{% endif %}
-```
-
-For a room with contacts, add the contacts to the `summary` chain after the
-alarms (`{% elif is_state('binary_sensor.ring_rcs2', 'on') %}Storage window
-open`) and add an `elif` branch returning `mdi:door-open` to `icon`. Hallways
-and Utility are complete examples.
-
-### House sensor and safety groups
-
-The house sensor does not list entities itself. It reads three groups in
-`sites/vie/configuration/group/safety.yaml`, the only place where the house's
-smoke detectors, leak sensors and door/window contacts are listed:
-
-| Group                             | Class     | Read by                                          |
-| --------------------------------- | --------- | ------------------------------------------------ |
-| `group.safety_smoke_detectors`    | Alarm     | House sensor, Overview "Smoke" summary           |
-| `group.safety_water_leak_sensors` | Alarm     | House sensor, Overview "Water leaks" summary     |
-| `group.safety_doors_and_windows`  | Attention | House sensor, Overview "Doors & windows" summary |
-
-```yaml
-      state: >-
-        {{ is_state('alarm_control_panel.ring_control_panel', 'triggered')
-        or expand('group.safety_smoke_detectors', 'group.safety_water_leak_sensors')
-        | selectattr('state', 'eq', 'on') | list | count > 0 }}
-```
-
-- `expand()` follows each member individually, so the sensor reacts at once
-  (unlike iterating a whole domain, which Home Assistant rate-limits).
-- **Guard:** if any group is empty or missing (for example, the file was not
-  deployed), the pill turns orange with "Safety groups missing" instead of
-  reporting "All clear" while checking nothing. A real alarm still takes
-  priority. The validator also rejects empty groups.
-- Room sensors keep their own short lists, because a room is a deliberate
-  selection (the garden door belongs to two rooms).
-- The house text includes counts (`2 door/window open`).
-
-Current sensors: `house`, `living_room`, `office`, `tea_room`, `bedroom`,
-`bathrooms`, `hallways`, `utility`, `garden`. Every room tab has one, so every
-Safety section carries a status pill.
-
-A sensor with only attention items and no alarms (Garden: the garden door)
-uses `state: "{{ false }}"`: it never turns red, only orange through its
-`summary`.
-
-An entity may appear in more than one tab when it physically belongs to both.
-The garden door (shutter, contact and battery) is shown in the Living Room and
-in the Garden; each room's safety sensor lists it.
-
-## Dashboard status sensors
-
-`sites/vie/configuration/template/dashboard_status.yaml` defines two sensors
-that summarise the whole house. Both discover their entities automatically,
-so new devices are included without editing any list.
-
-| Sensor                        | State                              | Attributes                                                               | Discovers                                                       |
-| ----------------------------- | ---------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------- |
-| `sensor.house_ac_status`      | Number of running air conditioners | `summary` (for example `1 cooling · 1 heating`, or `All AC off`), `icon` | Every `climate` entity                                          |
-| `sensor.house_battery_status` | Number of low batteries            | `summary` (`All OK (38)` or `2 low`)                                     | Every `sensor` and `binary_sensor` with `device_class: battery` |
-
-Rules:
-
-- A unit counts as running in any state except `off`, `unavailable` and
-  `unknown`. `heat_cool` is reported as "auto".
-- A battery is low at **20 % or less**, or when a binary battery sensor is
-  `on`. Unavailable batteries are ignored, not counted as low.
-- Every field computes from live states. Never use `this` in these templates:
-  it refers to the sensor's previous value and lags one update behind.
-- `sensor.house_battery_status` is a **trigger-based** template sensor: it
-  recalculates every 5 minutes, at Home Assistant start, and on template
-  reload. It must stay trigger-based: it reads every sensor and is a sensor
-  itself, so as a state-tracking template it re-triggers on its own changes.
-  Home Assistant then logs "Template loop detected" and skips renders, which
-  leaves state and summary out of sync.
-- `sensor.house_ac_status` can stay state-tracking: it reads `climate`
-  entities and is not one itself.
-- General rule: a template entity must never iterate over its own domain
-  unless it is trigger-based.
-
-## Energy sensors
-
-The Solar & Energy panel's backend is split by type, following the
-repository's layout:
-
-- `sites/vie/configuration/packages/energy.yaml`: the three daily utility
-  meters. `utility_meter` has no include folder in `configuration.yaml`, so it
-  lives in a package (loaded by `homeassistant: packages:`), the same as
-  `auth_oidc`. If more meters are added later, consider a dedicated
-  `utility_meter/` folder instead.
-- `sites/vie/configuration/template/energy.yaml`: the three derived template
-  sensors, next to all other template entities.
-
-| Entity                        | What                            | Source                                             |
-| ----------------------------- | ------------------------------- | -------------------------------------------------- |
-| `sensor.solar_energy_today`   | Daily utility meter, Wh         | `sensor.pv_inverter_energy_total_fronius_inverter` |
-| `sensor.grid_import_today`    | Daily utility meter, kWh        | `sensor.energy_meter_tpi`                          |
-| `sensor.grid_export_today`    | Daily utility meter, kWh        | `sensor.energy_meter_tpo`                          |
-| `sensor.grid_exported_today`  | Exported today for display, kWh | `sensor.grid_export_today` (unknown counts as 0)   |
-| `sensor.grid_imported_today`  | Imported today for display, kWh | `sensor.grid_import_today` (unknown counts as 0)   |
-| `sensor.solar_produced_today` | Produced today in kWh           | `sensor.solar_energy_today` / 1000                 |
-| `sensor.solar_own_use_power`  | Own use now, W                  | solar power − export power, never below 0          |
-| `sensor.solar_own_use_today`  | Own use today, kWh              | produced today − exported today, never below 0     |
-
-Rules:
-
-- The meters use the **same sources as the Energy dashboard**, so the values
-  match it (own use = Energy dashboard's self-consumed solar).
-- Use the daily utility meters, not the devices' own day counters: the
-  inverter's counter is unavailable at night (about 19:30 to 06:30), and the
-  inverter and the grid meter reset at slightly different times. The utility
-  meters keep their value overnight and reset together at local midnight.
-- "Own use" is the solar energy consumed in the house (*Eigenverbrauch*). The
-  house's total consumption is own use plus import.
-- The Today gauge's maximum is 35 kWh, a long summer day for 5 kWp.
-- **Values survive restarts.** Utility meters restore their state and keep
-  counting; a reset missed while Home Assistant was down is caught up at
-  start. They only start from zero when first created or when their
-  `unique_id` changes, so never change these IDs.
-- **Missing values:** `unknown` means nothing has been counted yet and is shown
-  as 0; `unavailable` means a fault and stays unavailable, so a broken meter is
-  never hidden behind a 0. The dashboard reads the display sensors, never the
-  raw meters.
-- **First deploy:** new meters count only from that moment. To fill in the
-  current day once, run `utility_meter.calibrate` on each meter with the
-  Energy dashboard's values (`sensor.solar_energy_today` is in Wh).
-
-## Washing machine
-
-The LG washer integration provides the raw entities (`sensor.lg_washer_status`,
-`sensor.lg_washer_remaining_time` and so on).
-`sites/vie/configuration/template/washing_machine.yaml` turns them into what
-the dashboard shows.
-
-| Entity                                 | What                                                                                                                        |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `sensor.washing_machine_phase`         | The raw status grouped into one of six phases (below). The **only** place the status values are listed                      |
-| `sensor.washing_machine_status`        | Pill text as its state ("Washing · 11 min left"); attributes `color`, and `overview` (the Overview row text); icon by phase |
-| `sensor.washing_machine_end_time`      | Timestamp when the cycle ends; trigger-based                                                                                |
-| `binary_sensor.washing_machine_active` | On while running, paused or in error; shows the Overview row                                                                |
-
-| Phase       | Raw status values                                                                                         | Pill                           | Overview row |
-| ----------- | --------------------------------------------------------------------------------------------------------- | ------------------------------ | ------------ |
-| running     | Measuring, Pre-wash, Washing, Rinsing, Spinning, Drying, Cooling, Rinse hold, Refreshing, Steam softening | blue, "Washing · 11 min left"  | shown        |
-| paused      | Paused, Auto DT Open Pause                                                                                | orange, "Paused · 11 min left" | shown        |
-| error       | Error, or `binary_sensor.lg_washer_error` on                                                              | red, the error message         | shown        |
-| scheduled   | Delayed                                                                                                   | grey, "Starts in 3 h"          | hidden       |
-| finished    | End                                                                                                       | green, "Finished"              | hidden       |
-| idle        | Off, Ready, Demo, unknown                                                                                 | grey, "Off" or "Ready"         | hidden       |
-| unavailable | The integration is unavailable                                                                            | grey, "Unavailable"            | hidden       |
-
-Rules:
-
-- **Stale values are never shown.** Course, doses and initial time keep the
-  last run's values; spin and temperature become unknown after a run. The
-  panel shows settings only while a cycle is active, and leaves out any value
-  that is unknown.
-- **Pill order: status, time, settings, markers**: status and minutes left;
-  "Done at"; temperature; spin; course (rarely changed, so last); Pre-wash and
-  Intensive only when on. Other flags (extra rinse, steam, TurboWash) are not
-  shown on purpose.
-- **"Done at" and "min left" never repeat each other**: minutes left are in
-  the status pill, the end time in its own pill.
-- **The end time is trigger-based.** It is recalculated only when the remaining
-  time or the phase changes, so it stays steady while the countdown runs and
-  still follows the machine's re-estimates (up or down). Computing
-  "now + remaining" on every render would shift by a minute as time passes.
-- **The Overview row** appears only during an active cycle (running, paused,
-  error), directly below the Security row, and leaves out the course. Paused
-  and error count as active because they need someone; a finished cycle does
-  not appear.
-- **New status values** from an integration update fall into "idle" until
-  they are added to the phase sensor.
-- **The phase sensor is unavailable while the integration is.** When it
-  recovers, the notification automations (`not_from: unavailable`) do not
-  mistake the recovery for a new cycle. A status of `unknown` stays "idle",
-  because it is the normal state of a machine that is switched off.
-
-### Notifications
-
-`sites/vie/configuration/automation/utility_room/washing_machine.yaml` sends
-three ntfy notifications through `rest_command.ntfy_notify`. All three trigger
-on `sensor.washing_machine_phase`, so notifications and dashboard always agree
-on what "started", "finished" and "error" mean.
-
-| Notification | Title                       | Icons (tags)                                | Priority | Message                                                 |
-| ------------ | --------------------------- | ------------------------------------------- | -------- | ------------------------------------------------------- |
-| Started      | `Washing Machine STARTED`   | `womans_clothes`, `arrows_counterclockwise` | default  | Started, done at (with minutes left), temperature, spin |
-| Completed    | `Washing Machine COMPLETED` | `womans_clothes`, `white_check_mark`        | default  | Completed time                                          |
-| Error        | `Washing Machine ERROR`     | `womans_clothes`, `warning`                 | high     | Time, error code, error message when available          |
-
-Rules:
-
-- **Convention:** the first icon marks the device, the second the state; the
-  title is the device name plus the state in capitals.
-- **Times are local.** Event times use the format of the other notifications
-  (`YYYY-MM-DD HH:MM:SS`); the estimated end is `HH:MM`.
-- **Started** fires when the phase becomes `running` from idle, scheduled or
-  finished. `not_from: [paused, error, unknown, unavailable]` stops pause and
-  resume, error and resume, an integration dropout and a Home Assistant
-  restart from sending a second notification. It then waits (up to 3 minutes)
-  until temperature, spin and remaining time are available, plus 60 seconds:
-  the machine first reports a preliminary estimate (about 52 minutes) and then
-  settles on the real one.
-- **Error** waits up to 15 seconds for the error message, because the error
-  flag can switch on first. The machine's message carries the code in
-  brackets ("Water drain error (OE)"), which is split into code and message.
-  Messages without a code ("EEPROM error") give code `unknown`; without any
-  message, only the code line is sent.
-- **Not notified:** a cycle that is cancelled by switching the machine off, and
-  energy use (decided: not useful in a notification).
-
-## Weather
-
-The Overview's Outdoor (Forecast) tile reads `weather.home` (Met.no).
-`sites/vie/configuration/template/weather.yaml` adds what the entity does not
-provide.
-
-| Entity                             | What                                                                                       |
-| ---------------------------------- | ------------------------------------------------------------------------------------------ |
-| `sensor.weather_today_low`         | Today's low, from the daily forecast                                                       |
-| `sensor.weather_today_high`        | Today's high                                                                               |
-| `sensor.weather_updated`           | When any value of `weather.home` last changed (timestamp)                                  |
-| `binary_sensor.weather_data_stale` | On when nothing has changed for more than 90 minutes, or the weather entity is unavailable |
-
-The tile has a pill row (sunrise or sunset, and "Updated 10:00"), a condition
-row ("Sunny · 12.1 °C" with "Today ↓10° ↑23°"), and the humidity, pressure and
-wind row.
-
-Rules:
-
-- **Met.no is a forecast service.** Its "current" values are the model's values
-  for the current hour, not a measurement, and the entity has no observation
-  time stamp. The pill therefore says "Updated", never "Measured". It shows how
-  old the data is, not how accurate it is.
-- **The age comes from `last_updated`**: the time the state or any attribute
-  last changed. (`last_changed` only reflects the condition text, and
-  `last_reported` also moves when nothing changed.) New Met.no data changes at
-  least one value, so 90 minutes without any change means no fresh data. The
-  threshold lives only in `binary_sensor.weather_data_stale`.
-- **The pill shows the weekday** when the last update was not today ("Updated
-  Sat 23:00"), and "Weather unavailable" when there is no time stamp. When stale
-  it turns orange and the clock changes shape, so it does not rely on colour
-  alone.
-- **Forecasts are not attributes of the weather entity any more.** They have to
-  be requested with the `weather.get_forecasts` action, so the low and high
-  sensors are trigger-based: refreshed when `weather.home` changes, every 30
-  minutes, and on template reload. If a request fails, they keep their last
-  values.
-- **Today's entry is found by its local date.** Without one the sensors are
-  unknown and the tile says "Today's range unavailable", instead of showing
-  another day's range. The two sensors repeat the same small search on purpose;
-  it avoids relying on variables crossing from the actions into the entity
-  templates.
-- **The tile did not grow:** the age pill shares the existing pill row (one line
-  down to a 360 px wide phone; on 320 px devices it wraps), and the range
-  replaced the former "Now" line.
-
-## Selecting entities from an entity list
-
-Use these rules when mapping an entity export to the dashboard.
-
-General:
-
-- Skip every entity with `disabled_by` set.
-- Assign rooms by the entity's `area`; fall back to the friendly-name prefix
-  (`"Office: …"`).
-- Skip technical entities: tamper, bypass mode, chirp tone, info, firmware,
-  signal strength, diagnostics, identify buttons, configuration selects and
-  numbers.
-- Keep entities whose integration is temporarily `unavailable` (for example
-  the Roborock) if the device exists; tiles show "Unavailable" gracefully.
-
-By entity type:
-
-| Kind                | Pattern in this installation                                                                                                                                       | Where it goes                                                 |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
-| Lights              | `switch.fs*_1`, `switch.fds*_*` (relay switches, not `light.*`)                                                                                                    | Lighting                                                      |
-| Kitchen light       | Use proxy `switch.fs12_1`, never the physical `switch.fs9_1` (an automation mirrors them)                                                                          | Living Room lighting                                          |
-| Shutters            | `cover.*`                                                                                                                                                          | Shutters                                                      |
-| Air conditioners    | `climate.*_air_conditioner`                                                                                                                                        | A/C section, Overview A/C pill                                |
-| Room climate        | `sensor.<room>_<room>_temperature_humidity_temperature` and `_humidity`                                                                                            | Climate section, Overview ring                                |
-| Smoke               | `binary_sensor.ass<N>_smoke_detected`, battery `sensor.ass<N>_battery`                                                                                             | Safety, Battery, safety status (alarm)                        |
-| Water leak          | `binary_sensor.ffs1_water_alarm_water_leak_detected`, `binary_sensor.ffs2_water_leak_detected`, battery `sensor.ffs<N>_battery_level`                              | Safety, Battery, safety status (alarm)                        |
-| Motion              | `binary_sensor.fms<N>_home_security_motion_detection`, `binary_sensor.ring_rms1`, `binary_sensor.living_room_ring_motion_sensor`                                   | Safety, Battery                                               |
-| Contacts            | `binary_sensor.ring_rcs<N>`, battery `sensor.ring_rcs<N>_*_battery`                                                                                                | Safety, Battery, safety status (attention)                    |
-| Safety groups       | `group.safety_*` in `group/safety.yaml`                                                                                                                            | House safety sensor, Overview summaries                       |
-| Weather station     | `sensor.ecowitt_temp<N>`, `sensor.ecowitt_humidity<N>`, `binary_sensor.ecowitt_batt<N>` (1 is South, 2 is North)                                                   | Garden, Overview                                              |
-| Weather forecast    | `weather.home` (Met.no); the tile also reads the `weather_*` template sensors                                                                                      | Overview, Outdoor (Forecast) tile                             |
-| Solar and grid      | `sensor.pv_power_photovoltaics_fronius_power_flow`, `sensor.pv_energy_day_fronius_power_flow`, `sensor.energy_meter_po` (export), `sensor.energy_meter_p` (import) | Overview                                                      |
-| Presence simulation | `switch.presence_simulation` (custom integration `slashback100/presence_simulation`)                                                                               | Overview banner while on; switched on in Hallways, Front door |
-| Washing machine     | `sensor.lg_washer_*`, `binary_sensor.lg_washer_*` (LG washer integration); the dashboard reads the `washing_machine_*` template sensors                            | Utility panel; Overview row while active                      |
-
-Never use for room climate: temperatures reported by air conditioners, leak
-detectors or smoke detectors.
+`headline: false` keeps an item off the headline; `title` replaces the default `<device>: <name>` title.
 
 ## Recipes
 
-### Add a light
+What deploys after a config change (details under [Deploying](#deploying)): a change to the dashboard files alone needs no restart (tablets reload themselves); any other changed path, the backend package and the themes included, restarts Home Assistant once. The recipes name only exceptions.
 
-1. Add a light tile to the room's Lighting section.
-2. If the room had no Lighting section, create it as the first section.
+Adding a smoke sensor or a battery breaks only `TestAlarmAutomations` and `TestBatteryAutomation` (both in `tests/test_safety.py`) plus the checks a recipe names; the other tests do not depend on specific rooms or entity IDs (`tests/support.py` holds their helpers). After each recipe: render, run `mise run check`, then the render gate. An entity of a domain the gate has never seen needs an entry in `.ci/render/fixtures/attributes.yaml`. Entity IDs starting with `example` are placeholders.
 
-### Add a shutter
+### Add a Light
 
-1. Add a shutter tile to the room's Shutters section (chip theme, span 1, in
-   the slot left of Safety).
-2. Several shutters stack in that slot (the Living Room has three); the
-   section stays span 1.
-
-### Add a temperature and humidity sensor
-
-1. Room view: add or update the Climate section with both trend tiles.
-2. Overview: add a ring to Indoor climate. If the room has an air
-   conditioner, template its `name` as in
-   [Temperature ring](#temperature-ring-overview-and-garden); otherwise use the
-   plain room name. With more than four rooms the ring row wraps; keep
-   `columns: 6`.
-3. If the room has an air conditioner, add the A/C section between Lighting
-   and Climate. `sensor.house_ac_status` picks the new unit up
-   automatically.
-
-### Add a motion sensor
-
-1. Add a safety sensor tile to the room's Safety section.
-2. Add its battery tile.
-3. Do **not** add it to any safety status sensor (see
-   [Classification of entities](#classification-of-entities)).
-
-### Add a smoke or water leak sensor
-
-1. Add a safety sensor tile and a battery tile to the room.
-2. Add it as an alarm to the room's safety status sensor; create the room
-   sensor (and the status pill row) if the room had none.
-3. Add it to `group.safety_smoke_detectors` or
-   `group.safety_water_leak_sensors` in `group/safety.yaml`. The house sensor
-   and the Overview summaries pick it up; reload Groups.
-
-### Add a door or window contact
-
-1. Add a safety sensor tile and a battery tile to the room.
-2. Add it as an attention item to the room's safety status sensor.
-3. Add it to `group.safety_doors_and_windows` in `group/safety.yaml`; reload
-   Groups.
-
-### Add a room (new tab)
-
-1. Create `sites/vie/configuration/dashboards/views/<room>.yaml` with the view
-   header from [Views and sections](#views-and-sections), sections in the
-   order from [Layout rules](#layout-rules), and widths following the
-   [Width rule](#width-rule).
-2. Add `- !include dashboards/views/<room>.yaml` to `ui-lovelace.yaml` at the
-   right position.
-3. If the room has safety-relevant sensors, add a room safety status sensor
-   with a new UUID4 and a [status pill row](#status-pill-row) under the
-   Safety heading.
-4. Update the Overview: a ring in Indoor climate if the room has a climate
-   sensor; new smoke, leak or contact sensors go into the safety groups.
-
-### Add an appliance panel
-
-The washing machine is the template for any appliance with a status (a
-dishwasher, a dryer):
-
-1. A phase sensor that maps the raw status values to a few phases (the only
-   place those values are listed), a status sensor for the pill text, colour
-   and icon, and an "active" binary sensor (see
-   [Washing machine](#washing-machine)).
-2. A section in the room above the slot row, made only of a pill row: the
-   coloured status pill first, then neutral data pills that appear only while
-   active (see
-   [Status pills with conditional chips](#status-pills-with-conditional-chips-washing-machine)).
-3. Optionally an Overview row with section visibility on the active sensor,
-   placed below Security.
-4. Notifications trigger on the phase sensor with `to` and `not_from` (see
-   [Notifications](#notifications)).
-
-### Add devices to the energy flow
-
-Individual consumers (for example smart plugs with power sensors) become
-children of the House node in a new sankey section 2:
+Add an entry under `rooms[].lights` of every room page that should show it:
 
 ```yaml
-          - id: sensor.office_plug_power
-            section: 2
-            name: Office plug
-        # and under links:
-          - source: house_consumption
-            target: sensor.office_plug_power
+lights:
+  - name: Ceiling
+    entity: switch.example_ceiling
+  - name: Reading
+    entity: switch.example_reading
+    hint: Auto
 ```
 
-Keep `house_consumption` as the computed node; add a
-`remaining_parent_state` node named "Other" in section 2 to show unmeasured
-consumption.
+- The room page gets a card and a half-width phone copy; the Overview card and the Rooms heading count it.
+- Labels: a room with one light shows the title `Light` and the value `On` or `Off`. With two or more, each card shows its own `name` and the value `Light · On`, followed by `· <hint>` when `hint` is set (`Light · On · Auto`). Adding a second light therefore also relabels the first.
 
-## Hard-coded entity lists
+### Add a Shutter
 
-These places contain explicit entity lists. Each list exists once; update it
-when adding, removing or renaming an entity.
+Add `{name, entity}` under `rooms[].shutters`. A room with one shutter shows the title `Shutter` unless `named: true` is set.
 
-| Location                                       | Contents                                                                                                                       |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `group/safety.yaml`                            | Smoke detectors (7), leak sensors (2), door/window contacts (3): the house sensor and the Overview summaries read these groups |
-| `template/safety_status.yaml`, room sensors    | That room's alarms and contacts                                                                                                |
-| `views/overview.yaml`, Indoor climate          | One ring per room; each ring label names its room's air conditioner                                                            |
-| `template/washing_machine.yaml`, phase sensor  | Raw status values per phase; add new ones after integration updates                                                            |
-| `template/weather.yaml`                        | `weather.home`, in the forecast request, the age sensors and the stale check                                                   |
-| `automation/utility_room/washing_machine.yaml` | The `lg_washer` entities (temperature, spin, remaining time, error message) and the `washing_machine_*` sensors                |
+### Add a Metered Plug
 
-Air conditioners and batteries are **not** listed anywhere: the
-[dashboard status sensors](#dashboard-status-sensors) discover them.
+```yaml
+plugs:
+  - name: Lamp
+    entity: switch.example_plug_lamp
+    power: sensor.example_plug_lamp_power
+    fault_prefix: binary_sensor.example_plug_lamp
+    toggle: true
+    icon: mdi:lamp
+    color: amber
+```
 
-After renaming entities in Home Assistant, search the whole repository for the
-old entity ID.
+- The four fault entries `<fault_prefix>_overheating`, `_overpowering`, `_overvoltage` and `_overcurrent` are derived; do not list them under `registry.faults` (an entry there with the same entity only replaces the derived title).
+- `toggle: false` shows a lock instead of the power button (plugs that must stay on, such as network gear).
+- To show it in the Energy device list too, add `{name, entity: <power sensor>, icon, color}` under `energy.devices`.
 
-## Deploying and reloading
+### Add a Device Card
 
-| Changed                                   | Action                                                                                      |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Any view file or `ui-lovelace.yaml`       | Dashboard menu, then Refresh (a browser reload alone may serve cached included files)       |
-| `themes.yaml`                             | Developer Tools, YAML, reload Themes                                                        |
-| `template/*.yaml`                         | Developer Tools, YAML, reload Template entities                                             |
-| `group/*.yaml`                            | Developer Tools, YAML, reload Groups                                                        |
-| `automation/*.yaml`                       | Developer Tools, YAML, reload Automations                                                   |
-| `packages/*.yaml`                         | Restart (utility meters cannot be reloaded)                                                 |
-| `lovelace/*.yaml` or `configuration.yaml` | Check configuration, then restart                                                           |
-| Custom card versions                      | Update both `www_components.txt` and `extra_module_url.yaml`, then hard-refresh the browser |
+Add an entry under `rooms[].devices`. Every device needs `kind` and `name`, plus the keys of its kind (`DEVICES` in `schema/spec.py`; all listed keys are required unless marked optional):
 
-If the whole frontend fails to load after adding a custom card, remove the
-card from `extra_module_url.yaml` first; a duplicate custom element
-registration breaks every dashboard.
+```yaml
+devices:
+  - kind: media
+    name: Media System
+    entity: switch.example_media_system
+    receiver: media_player.example_receiver
+    off_script: script.example_media_off
+    icon: mdi:television-play
+    color: purple
+  - kind: vacuum                          # a Status table row, not a card
+    name: Vacuum
+    entity: vacuum.example
+    battery: sensor.example_vacuum_battery
+    consumables:
+      - entity: sensor.example_vacuum_filter_time_left
+        text: replace filter
+    icon: mdi:robot-vacuum
+    color: teal
+  - kind: printer                         # a Status table row, not a card
+    name: Printer
+    status: sensor.example_printer_status
+    status_alt: sensor.example_printer_status_text
+    toner: sensor.example_printer_toner
+    drum: sensor.example_printer_drum
+    prefix: binary_sensor.example_printer_
+    bins:
+      - suffix: paper_jam                 # reads binary_sensor.example_printer_paper_jam
+        text: paper jam
+    icon: mdi:printer-outline
+    color: indigo
+  - kind: toggle
+    name: Presence simulation
+    entity: switch.example_toggle
+    icon: mdi:account-clock
+    color: purple
+    confirm_on: Switch it on?             # optional
+  - kind: washer
+    name: Washing machine
+    entity: sensor.example_washer_status
+    active: binary_sensor.example_washer_active
+    end: sensor.example_washer_end_time
+    temperature: sensor.example_washer_temperature
+    spin: sensor.example_washer_spin
+    course: sensor.example_washer_course
+    pre_wash: binary_sensor.example_washer_pre_wash
+    intensive: binary_sensor.example_washer_intensive
+    error: binary_sensor.example_washer_error
+    message: sensor.example_washer_error_message
+    icon: mdi:washing-machine
+    color: teal
+    wide: true                            # optional: two-thirds wide card
+```
 
-## Validation checklist
+At most one printer, vacuum and washer per room. Alerts for a device (consumables, errors) are separate entries under `registry.maint`; the washer alert also reads `registry.washer`. A dishwasher or dryer follows the washer: a phase sensor that groups the raw states, a status sensor and an active sensor (see Washing Machine in `docs/sensors.md`).
 
-Before committing:
+### Add a Status Row
 
-1. `python3 scripts/validate_dashboard.py --entities entities.json` reports no
-   errors. It covers the layout rules (headings, pill rows, widths, slot rule,
-   battery row), template safety (unique IDs, template loops, `this`, the
-   "All clear" fallback), Jinja syntax, hex colours in views, and entity IDs.
-2. `yamllint -c .yamllint.yml .` passes.
-3. Templates with new logic are tested with realistic states, including
-   `unknown` and `unavailable`.
-4. `python3 scripts/dashboard_inventory.py` has regenerated the inventory, and
-   `markdownlint -c .markdownlint.yaml DASHBOARD.md` passes.
-5. Screenshots of the changed tabs (desktop and phone; light and dark when
-   colours changed) look as designed.
+Add `{kind, name, entity}` under `rooms[].status`. `lock` and `motion` rows need nothing else; `smoke`, `leak` and `contact` rows are cross-checked (next recipes); the one `summary` row shows the room safety sensor. `alert` replaces the default text in the room sensor's summary (`Smoke detected`, `Water leak`, `<door name> open`).
 
-## Known pitfalls
+### Add a Smoke or Leak Sensor
 
-Each of these happened during development. Check here first when something
-looks wrong.
+1. Add it to `registry.safety` with `name`, `room` (a room name), `kind` (the label in `registry.kinds`), `entity` and `last` (its last-seen sensor).
+1. Add a status row of kind `smoke` or `leak` with the same entity to that room.
+1. Add its battery to that room's `batteries`; the schema requires at least one room that has a status row for the sensor and lists a battery.
+1. Optional: a Z-Wave card entry under `tech.zwave` with `name`, `status` (required: the node status sensor; the names vary, for example `sensor.ass1_node_status` but `sensor.node_42_node_status` for the Bedroom detector), `last` and `entity`. When present, `last` must equal the `last` of `registry.safety`.
+1. Add the entity to `sites/vie/configuration/automation/security/smoke.yaml` or `flood.yaml`; `TestAlarmAutomations` fails until the lists match.
+1. Add its battery to the first automation of `sites/vie/configuration/automation/battery/low.yaml`, "Battery: Security-Related Devices" (threshold 30 %); without it no ntfy is sent for that battery. `TestBatteryAutomation` requires every numeric battery of a room in one of the two automations, except `sensor.ring_keypad_battery` and `sensor.tea_room_roborock_battery`, which are not alerted on purpose (an empty vacuum is no emergency; the keypad is not the alarm itself, and a phone does the same).
 
-| Symptom                                                               | Cause                                                                                    | Fix                                                                                                                  |
-| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| No dashboard loads at all, not even the default                       | A custom card registers a frontend element twice (`vacuum-card`)                         | Remove it from `extra_module_url.yaml`; add custom cards one at a time                                               |
-| New template entities never appear                                    | `template:` included with `!include_dir_merge_named`, which ignores list files           | Use `!include_dir_merge_list`                                                                                        |
-| `lovelace: mode: yaml` has no effect                                  | Removed in Home Assistant 2026.8                                                         | Register the dashboard under `dashboards:` with the key `lovelace`                                                   |
-| Dashboard edits do not show                                           | Included view files are cached, or an old copy is deployed                               | Dashboard menu, Refresh; compare checksums of the deployed files                                                     |
-| Cards scattered in odd positions                                      | Masonry view reorders by height                                                          | Use `type: sections`                                                                                                 |
-| "Template loop detected" in the log, state and attributes disagree    | A template sensor iterates its own domain (`states.sensor`)                              | Make it trigger-based                                                                                                |
-| A value lags one update behind                                        | Template reads `this`                                                                    | Compute every field from live states                                                                                 |
-| Pills float or rows look ragged on phones                             | Widths below 12 keep their size on the phone's 12-unit grid                              | Use only 6, 12 or `full`                                                                                             |
-| Info under rings detaches from its ring on phones                     | Grid order pairs cards by position, which changes when wrapping                          | Put the info into the ring (templated `name`) or into one stacked card                                               |
-| Gauge huge inside a stack                                             | The gauge sizes itself by width                                                          | Put it between invisible spacer cards                                                                                |
-| Pill background invisible                                             | Chip background equals card background                                                   | Set `mush-chip-background` in the theme                                                                              |
-| Panels blend into the page                                            | Section background equals page background                                                | Set `ha-section-background-color`                                                                                    |
-| Heading badge cannot show three states                                | Badges have no templates or visibility                                                   | Use a Mushroom template chip in a pill row                                                                           |
-| Sankey shows only one branch                                          | `remaining_parent_state` misbehaves                                                      | Give the node explicit `add_entities` and `subtract_entities`                                                        |
-| Today values `unknown` after deploying                                | New utility meters have no reading yet                                                   | Display sensors treat unknown as 0; `utility_meter.calibrate` once                                                   |
-| Daily solar value lost at night                                       | The inverter's day counter is unavailable while it sleeps                                | Use a daily utility meter on the inverter's total                                                                    |
-| `as_timestamp got invalid input 'None'`                               | A sun attribute is missing at startup                                                    | Pass a default: `as_timestamp(value, none)`                                                                          |
-| A notification is sent twice (after pause, error, restart or dropout) | A state trigger fires on every transition into the state                                 | Use `to` plus `not_from` with the states that must not count; make a template sensor unavailable while its source is |
-| The weather entity has no forecast attribute                          | Forecasts are requested, not stored on the entity                                        | Call `weather.get_forecasts` in a trigger-based template sensor                                                      |
-| Overview pill says "Safety groups missing", summaries show (0)        | A safety group is empty or not loaded                                                    | Deploy `group/safety.yaml` and reload Groups                                                                         |
-| Coloured text hard to read                                            | Palette colours on the pill background stay below 4.5:1                                  | Keep text neutral; colour only icons                                                                                 |
-| Humidity dot always at the end of the ring                            | `show_gauge: outer` uses the temperature scale and ignores the secondary `min` and `max` | Show humidity as text (no `show_gauge`); for a real scale use `inner`                                                |
+Generated from these lines: the room safety sensor, the membership of `group.safety_smoke_detectors` or `group.safety_water_leak_sensors` (and so the house sensor), the alert and "no report" rules, the missing-entity check, and the skip in the unavailable list.
 
-## Decision log
+### Add a Door or Window Contact
 
-| Area                | Decision                                                       | Reason                                                                                                                                                          |
-| ------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Layout              | `sections` views instead of masonry                            | Masonry reorders cards by height; sections keep the designed order                                                                                              |
-| Layout              | Status pill on its own row under the heading                   | Correct on phones and keeps all headings aligned on desktop; replaced pills sharing the heading row                                                             |
-| Layout              | Camera removed from Living Room                                | Too dominant for its value                                                                                                                                      |
-| Layout              | Widths limited to 6, 12 and full                               | Phones use a 12-unit grid; 8 and 9 left ragged rows                                                                                                             |
-| Layout              | Media and vacuum share a Devices panel                         | Keeps the Living Room's extra controls in one full-width row                                                                                                    |
-| Layout              | Shutters left of Safety in every room                          | Same place in every tab; Living Room's three shutters stack in the slot next to its 2×2 Safety grid                                                             |
-| Layout              | Living Room devices above the slot row                         | Controls first, status last; every tab ends with Shutters and Safety, then Batteries                                                                            |
-| Layout              | Batteries always their own full-width last row                 | Safety is acted on, batteries only glanced at; rejected a compact battery panel beside Safety because it blurred that separation                                |
-| Layout              | Safety tiles always width 12                                   | Consistent tile sizes across tabs; panels wrap instead of stretching tiles                                                                                      |
-| Layout              | Garden door shown in Garden and Living Room                    | The door belongs to both spaces; the Garden tab now follows the same slot row as every room                                                                     |
-| Theme               | Flat rows and chip sections via two themes                     | Native way to group items without custom CSS                                                                                                                    |
-| Theme               | No shadows on section panels                                   | Needs `card-mod` targeting frontend internals, which breaks on updates; depth comes from surface contrast                                                       |
-| Theme               | Dark mode uses its own desaturated palette                     | Saturated colours glare on dark surfaces                                                                                                                        |
-| Components          | Native `tile` cards                                            | Consistent shape, real toggles and cover controls                                                                                                               |
-| Components          | Gauge icons hidden                                             | The gauge offers no palette-safe icon colour; the mockups had no icon                                                                                           |
-| Components          | Humidity as text, no dot on the ring                           | The outer dot used the temperature scale and was always at the end; an inner ring would add a second arc to eight rings                                         |
-| Components          | A/C shown as ring label plus summary pill                      | Pills under rings detached from their rings on phones; the label is part of the ring, the pill carries counts per mode                                          |
-| Components          | Shutter position and tilt only in the dialog                   | Keeps rows compact; sliders are rarely needed                                                                                                                   |
-| Components          | Gauge between invisible spacer cards (one third)               | The gauge has no size option and would fill its stack; one fifth was too small on phones; spacers use only native cards                                         |
-| Components          | Neutral pill text, coloured icons                              | Coloured text fails contrast; green is reserved for all clear                                                                                                   |
-| Dependencies        | `vacuum-card` not loaded                                       | Breaks the whole frontend (duplicate `ha-icon-button`)                                                                                                          |
-| Dependencies        | `timer-bar-card` not loaded or downloaded                      | With it loaded, a normal reload with the service worker on jumped to `/home/overview`; found by testing module sets (2026-11-25)                                |
-| Dependencies        | No stack-in-card for chip-styled halves                        | Unmaintained dependency; the flat halves are separated by subtitles and spacing                                                                                 |
-| Status logic        | Status logic in template sensors                               | Reusable in automations; the dashboard stays declarative                                                                                                        |
-| Status logic        | Batteries summary on Overview                                  | Low batteries are the most common silent failure; auto-discovered, no list to maintain                                                                          |
-| Status logic        | Battery status sensor is trigger-based                         | It reads all sensors and is one itself; state tracking caused a template loop                                                                                   |
-| Status logic        | Safety lists as groups, read with `expand()`                   | The lists were copied up to six times across two files; one native group per kind is edited in one place, reacts instantly, and a guard reports a missing group |
-| Energy              | Solar & Energy split into Now and Today                        | Same values in two time ranges, compared side by side                                                                                                           |
-| Energy              | Daily utility meters for today's values                        | The inverter's day counter is unavailable at night; all meters reset together at midnight                                                                       |
-| Energy              | Unknown shown as 0, unavailable kept                           | Unknown means nothing counted yet; unavailable means a fault that must stay visible                                                                             |
-| Presence simulation | Presence simulation banner on the Overview                     | Visible only while active, as the first row; impossible to overlook, gone when off                                                                              |
-| Presence simulation | Presence simulation switch in Hallways, Front door             | Rarely needed; placed where you leave the house, next to the lock and the alarm keypad, costing no Overview space                                               |
-| Washing machine     | Washing machine panel as pills only                            | A tile row with three large items protruded and looked sparse; pills keep the panel one line high, idle or running                                              |
-| Washing machine     | Washing machine on the Overview only during an active cycle    | Below Security: Security stays first, and the row is still on a phone's first screen                                                                            |
-| Washing machine     | Temperature and spin before course                             | Course is rarely changed; temperature and spin change often. The course is left out on the Overview                                                             |
-| Washing machine     | Washing machine end time trigger-based                         | Stays steady during the countdown and follows real re-estimates                                                                                                 |
-| Washing machine     | Washing machine notifications trigger on the phase sensor      | The same definition as the dashboard; the status values are listed in one place                                                                                 |
-| Washing machine     | Started notification waits for the settled estimate            | The machine briefly reports about 52 minutes before settling on the real one                                                                                    |
-| Washing machine     | Phase sensor unavailable while the integration is              | Recovery from a dropout must not look like a new cycle                                                                                                          |
-| Washing machine     | No washing machine energy on the dashboard or in notifications | The counter resets per run and holds the last value between runs; not actionable. It could go into the Energy dashboard as an individual device                 |
-| Weather             | Outdoor forecast shows "Updated", not "Measured"               | Met.no is a forecast service: there is no measurement and no observation time, only the time its values last changed                                            |
-| Weather             | Data age as a pill, today's range on the former "Now" line     | The tile keeps its height; the age qualifies the whole tile (temperature, humidity, pressure and wind come from the same data)                                  |
-| Weather             | Weather data stale after 90 minutes                            | Met.no values are hourly; 90 minutes without any change means no fresh data. One number in one sensor                                                           |
+1. Add it to `registry.doors` as `<entity>: {name, rooms: [<room names>]}`; the first room owns the alert.
+1. Add a `contact` status row to each listed room.
+1. Add its battery to one room's `batteries` (and to the battery-low automation, as above); at least one room with a contact row for it must list a battery.
 
-## Open topics
+The doors group, the room sensors (`<name> open`, never red) and the house sensor follow. A motion sensor goes into `registry.motion` (`<entity>: <room>`) and, to alarm while armed away, into that room's `armed_motion`.
 
-Ideas that were discussed but are not implemented. Check here before proposing
-something new: it may already have been weighed.
+### Add a Battery
 
-| Topic                                                 | Status              | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| ----------------------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sidebar contents and collapsed mode for all users     | Parked              | Since 2025.12 the sidebar's order and hidden items are stored per user and follow that user across devices; there is no system-level setting (a feature request, frontend issue 30024, was not accepted into the issue tracker). Options: each user hides History and Media once via the sidebar's edit mode (no dependency, not enforced), or `custom-sidebar` for a system-wide configuration (a frontend-patching dependency that needs a check after each release). Collapsing to icons by default would need the same kind of module |
-| Climate on the left (phones show it first)            | Open                | Rooms: lighting first because it is the most used control. Overview: Security first because its pill can be urgent. No decision yet                                                                                                                                                                                                                                                                                                                                                                                                       |
-| Solar gauges smaller than other rings on phones       | Accepted limitation | Possible fix: gauges directly in the section grid (sized by rows) plus screen-size visibility rules to keep the phone order. Risk: medium widths (tablet portrait) can interleave Now and Today. Test on real devices at several widths first                                                                                                                                                                                                                                                                                             |
-| Energy Flow with individual consumers                 | Future              | Candidates: plug energy sensors and the switches' consumption sensors. Option: Home Assistant's native energy cards (energy sankey with devices and a period selector), which need the devices added to the Energy dashboard                                                                                                                                                                                                                                                                                                              |
-| `utility_meter/` include folder                       | Future              | Worth it once there are more than the three energy meters                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| Start presence simulation automatically               | Idea                | An automation could turn it on when the alarm is armed away and off when disarmed, making the switch mostly unnecessary                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Washing machine energy                                | Optional            | `sensor.lg_washer_energy` resets when a run starts and keeps its final value until the next run (confirmed). It is the machine's own figure, not metered. Not shown anywhere on purpose; it could be added to the Energy dashboard as an individual device                                                                                                                                                                                                                                                                                |
-| Outdoor temperature from the weather station          | Idea                | The tile's temperature is a Met.no model value, even when fresh. If it still feels off, show the Ecowitt North reading there instead (a real measurement, with its own update time)                                                                                                                                                                                                                                                                                                                                                       |
-| Unused frontend cards                                 | Recommended         | The views use only Mushroom, Modern Circular Gauge and Sankey. The last repository snapshot also loaded timer-bar-card, button-card, apexcharts-card and advanced-camera-card (whose `?v7.17.0` suffix also lacks `=` and differs from the downloaded 8.1.0), and still downloaded vacuum-card and custom-sidebar. Remove what no dashboard uses (see [Dependencies](#dependencies))                                                                                                                                                      |
-| Validator in CI                                       | Recommended         | Run `python3 scripts/validate_dashboard.py` (without `--entities`, there is no entity list in CI) and markdownlint in the verify workflow, pinned like the repository's other actions                                                                                                                                                                                                                                                                                                                                                     |
-| Default dashboard occasionally opens `/home/overview` | Resolved            | Caused by `timer-bar-card`: see the Decision log. Hard reloads and a bypassed service worker had hidden it                                                                                                                                                                                                                                                                                                                                                                                                                                |
+Add the entity to one room's `batteries` (the schema rejects a second room) and, for a numeric sensor, to `automation/battery/low.yaml`: security devices into "Battery: Security-Related Devices" (30 %), the others into "Battery: Other Devices" (the blueprint default of 20 %). Any entity with `device_class: battery` is found anyway; listing it assigns the room. `registry.bat_names` gives a display name, `registry.bat_skip` excludes by pattern or platform. A binary battery flag counts as low while on; a percentage counts below `thresholds.battery_low_percent`.
 
-## Entity inventory
+### Add a Room
 
-Generated from the view and template files at the time of writing. Regenerate
-or update it when views change.
+Append the entry to `rooms`; the list order is the tab order and the order of the Overview cards, so a new room goes last unless the owner wants it elsewhere. `color` is one of the Home Assistant color names the schema accepts: `red`, `pink`, `purple`, `deep-purple`, `indigo`, `blue`, `light-blue`, `cyan`, `teal`, `green`, `light-green`, `lime`, `yellow`, `amber`, `orange`, `deep-orange`, `brown`, `grey`, `blue-grey`.
 
-### Overview (`overview.yaml`)
+```yaml
+- id: guest_room
+  name: Guest Room
+  icon: mdi:bed-outline
+  color: green
+  safety: binary_sensor.guest_room_safety_status
+  # needed once the room has a smoke, leak or contact row
+  batteries:
+    - sensor.example_guest_smoke_battery
+  lights:
+    - name: Light
+      entity: switch.example_guest_light
+  status:
+    - kind: summary
+      name: Safety
+      entity: binary_sensor.guest_room_safety_status
+```
 
-| Section                     | Span | Name                                                                                                          | Entities                                                                                                                                                                 |                          |       |          |                |       |          |                                                       |                |
-| --------------------------- | ---- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------ | ----- | -------- | -------------- | ----- | -------- | ----------------------------------------------------- | -------------- |
-| Presence Simulation         | 3    | Presence simulation is on                                                                                     | `switch.presence_simulation`                                                                                                                                             |                          |       |          |                |       |          |                                                       |                |
-| Security and Safety (chips) | 2    | Pill row                                                                                                      | `binary_sensor.house_safety_status`                                                                                                                                      |                          |       |          |                |       |          |                                                       |                |
-| Security and Safety (chips) | 2    | Alarm                                                                                                         | `alarm_control_panel.ring_control_panel`                                                                                                                                 |                          |       |          |                |       |          |                                                       |                |
-| Security and Safety (chips) | 2    | Front Door                                                                                                    | `lock.entrance_door_lock`                                                                                                                                                |                          |       |          |                |       |          |                                                       |                |
-| Security and Safety (chips) | 2    | Smoke                                                                                                         | `group.safety_smoke_detectors`                                                                                                                                           |                          |       |          |                |       |          |                                                       |                |
-| Security and Safety (chips) | 2    | Water leaks                                                                                                   | `group.safety_water_leak_sensors`                                                                                                                                        |                          |       |          |                |       |          |                                                       |                |
-| Security and Safety (chips) | 2    | Doors & windows                                                                                               | `group.safety_doors_and_windows`                                                                                                                                         |                          |       |          |                |       |          |                                                       |                |
-| Security and Safety (chips) | 2    | Batteries                                                                                                     | `sensor.house_battery_status`                                                                                                                                            |                          |       |          |                |       |          |                                                       |                |
-| Outdoor (forecast)          | 1    | Pill row                                                                                                      | `sun.sun`                                                                                                                                                                |                          |       |          |                |       |          |                                                       |                |
-| Outdoor (forecast)          | 1    | Pill row                                                                                                      | `weather.home`                                                                                                                                                           |                          |       |          |                |       |          |                                                       |                |
-| Outdoor (forecast)          | 1    | {% set lo = states('sensor.weather_today_low') %} {% set hi = states('sensor.weather_today_high') %} {% if lo | is_number and hi                                                                                                                                                         | is_number %}Today ↓{{ lo | float | round(0) | int }}° ↑{{ hi | float | round(0) | int }}°{% else %}Today's range unavailable{% endif %} | `weather.home` |
-| Outdoor (forecast)          | 1    | Humidity · Pressure · Wind                                                                                    | `weather.home`                                                                                                                                                           |                          |       |          |                |       |          |                                                       |                |
-| Washing Machine             | 3    | Washing machine                                                                                               | `sensor.washing_machine_status`                                                                                                                                          |                          |       |          |                |       |          |                                                       |                |
-| Indoor Climate              | 2    | Pill row                                                                                                      | `sensor.house_ac_status`                                                                                                                                                 |                          |       |          |                |       |          |                                                       |                |
-| Indoor Climate              | 2    | Living Room (+ A/C mode)                                                                                      | `sensor.living_room_living_room_temperature_humidity_temperature`, `sensor.living_room_living_room_temperature_humidity_humidity`, `climate.living_room_air_conditioner` |                          |       |          |                |       |          |                                                       |                |
-| Indoor Climate              | 2    | Bedroom (+ A/C mode)                                                                                          | `sensor.bedroom_bedroom_temperature_humidity_temperature`, `sensor.bedroom_bedroom_temperature_humidity_humidity`, `climate.bedroom_air_conditioner`                     |                          |       |          |                |       |          |                                                       |                |
-| Indoor Climate              | 2    | Office (+ A/C mode)                                                                                           | `sensor.office_office_temperature_humidity_temperature`, `sensor.office_office_temperature_humidity_humidity`, `climate.office_air_conditioner`                          |                          |       |          |                |       |          |                                                       |                |
-| Indoor Climate              | 2    | Tea Room                                                                                                      | `sensor.tea_room_tea_room_temperature_humidity_temperature`, `sensor.tea_room_tea_room_temperature_humidity_humidity`                                                    |                          |       |          |                |       |          |                                                       |                |
-| Weather Station             | 1    | Pill row                                                                                                      | `sensor.ecowitt_temp1`, `sensor.ecowitt_temp2`                                                                                                                           |                          |       |          |                |       |          |                                                       |                |
-| Weather Station             | 1    | South                                                                                                         | `sensor.ecowitt_temp1`, `sensor.ecowitt_humidity1`                                                                                                                       |                          |       |          |                |       |          |                                                       |                |
-| Weather Station             | 1    | North                                                                                                         | `sensor.ecowitt_temp2`, `sensor.ecowitt_humidity2`                                                                                                                       |                          |       |          |                |       |          |                                                       |                |
-| Solar and Energy            | 3    | Solar                                                                                                         | `sensor.pv_power_photovoltaics_fronius_power_flow`                                                                                                                       |                          |       |          |                |       |          |                                                       |                |
-| Solar and Energy            | 3    | Own use                                                                                                       | `sensor.solar_own_use_power`                                                                                                                                             |                          |       |          |                |       |          |                                                       |                |
-| Solar and Energy            | 3    | Exporting                                                                                                     | `sensor.energy_meter_po`                                                                                                                                                 |                          |       |          |                |       |          |                                                       |                |
-| Solar and Energy            | 3    | Importing                                                                                                     | `sensor.energy_meter_p`                                                                                                                                                  |                          |       |          |                |       |          |                                                       |                |
-| Solar and Energy            | 3    | Produced                                                                                                      | `sensor.solar_produced_today`                                                                                                                                            |                          |       |          |                |       |          |                                                       |                |
-| Solar and Energy            | 3    | Own use                                                                                                       | `sensor.solar_own_use_today`                                                                                                                                             |                          |       |          |                |       |          |                                                       |                |
-| Solar and Energy            | 3    | Exported                                                                                                      | `sensor.grid_exported_today`                                                                                                                                             |                          |       |          |                |       |          |                                                       |                |
-| Solar and Energy            | 3    | Imported                                                                                                      | `sensor.grid_imported_today`                                                                                                                                             |                          |       |          |                |       |          |                                                       |                |
-| Energy Flow                 | 3    | Sankey                                                                                                        | `sensor.pv_power_photovoltaics_fronius_power_flow`, `sensor.energy_meter_p`, `sensor.energy_meter_po`                                                                    |                          |       |          |                |       |          |                                                       |                |
+- Generated: the view `/lovelace/guest_room`, its Overview card, the room safety sensor with a stable unique ID, and the entity checks.
+- Registry entries are needed only for what the room has: `registry.safety` (plus status rows and the alarm automation) for each smoke or leak sensor, `registry.doors` (plus a contact row) for each contact, `registry.motion` for motion sensors, optional `tech.zwave` nodes. A room with only lights and shutters needs none.
+- Not generated: areas and devices in Home Assistant, automations, and the alarm and battery-low automation lists.
+- Leave out `safety_unique_id` for a new room; set it only to adopt an existing sensor's registry entry.
 
-### Living Room (`living_room.yaml`)
+### Change an Outdoor Station
 
-| Section                | Span | Name         | Entities                                                          |
-| ---------------------- | ---- | ------------ | ----------------------------------------------------------------- |
-| Lighting               | 1    | Living Room  | `switch.fds1_1`                                                   |
-| Lighting               | 1    | Kitchen      | `switch.fs12_1`                                                   |
-| Air Conditioner        | 1    | Living Room  | `climate.living_room_air_conditioner`                             |
-| Climate                | 1    | Temperature  | `sensor.living_room_living_room_temperature_humidity_temperature` |
-| Climate                | 1    | Humidity     | `sensor.living_room_living_room_temperature_humidity_humidity`    |
-| Devices                | 3    | Media System | `switch.living_room_media_system`                                 |
-| Devices                | 3    | Roborock     | `vacuum.tea_room_roborock`                                        |
-| Shutters (chips)       | 1    | Kitchen      | `cover.living_room_kitchen`                                       |
-| Shutters (chips)       | 1    | Garden Door  | `cover.garden_door`                                               |
-| Shutters (chips)       | 1    | TV           | `cover.living_room_tv`                                            |
-| Safety (chips)         | 2    | Pill row     | `binary_sensor.living_room_safety_status`                         |
-| Safety (chips)         | 2    | Smoke        | `binary_sensor.ass3_smoke_detected`                               |
-| Safety (chips)         | 2    | Kitchen leak | `binary_sensor.ffs1_water_alarm_water_leak_detected`              |
-| Safety (chips)         | 2    | Motion       | `binary_sensor.living_room_ring_motion_sensor`                    |
-| Safety (chips)         | 2    | Garden door  | `binary_sensor.ring_rcs3`                                         |
-| Battery Levels (chips) | 3    | Smoke        | `sensor.ass3_battery`                                             |
-| Battery Levels (chips) | 3    | Climate      | `sensor.living_room_living_room_temperature_humidity_battery`     |
-| Battery Levels (chips) | 3    | Motion       | `sensor.living_room_ring_motion_sensor_battery`                   |
-| Battery Levels (chips) | 3    | Kitchen leak | `sensor.ffs1_battery_level`                                       |
-| Battery Levels (chips) | 3    | Garden door  | `sensor.ring_rcs3_garden_door_battery`                            |
-| Battery Levels (chips) | 3    | Roborock     | `sensor.tea_room_roborock_battery`                                |
+`outdoor` must hold exactly two stations; replace an entry, do not add one. Its battery goes into the Garden's `batteries`, its display name into `registry.bat_names`.
 
-### Office (`office.yaml`)
+### Add an Energy Device
 
-| Section                | Span | Name        | Entities                                                |
-| ---------------------- | ---- | ----------- | ------------------------------------------------------- |
-| Lighting               | 1    | Office      | `switch.fs7_1`                                          |
-| Air Conditioner        | 1    | Office      | `climate.office_air_conditioner`                        |
-| Climate                | 1    | Temperature | `sensor.office_office_temperature_humidity_temperature` |
-| Climate                | 1    | Humidity    | `sensor.office_office_temperature_humidity_humidity`    |
-| Shutters (chips)       | 1    | Office      | `cover.office`                                          |
-| Safety (chips)         | 2    | Pill row    | `binary_sensor.office_safety_status`                    |
-| Safety (chips)         | 2    | Smoke       | `binary_sensor.ass1_smoke_detected`                     |
-| Battery Levels (chips) | 3    | Smoke       | `sensor.ass1_battery`                                   |
-| Battery Levels (chips) | 3    | Climate     | `sensor.office_office_temperature_humidity_battery`     |
+Add `{name, entity, icon, color}` under `energy.devices`; `entity` is a power sensor in W. The Devices table ranks them by live watts.
 
-### Tea Room (`tea_room.yaml`)
+### Exclude Something from the Tech Hub
 
-| Section                | Span | Name        | Entities                                                    |
-| ---------------------- | ---- | ----------- | ----------------------------------------------------------- |
-| Lighting               | 1    | Tea Room    | `switch.fs5_1`                                              |
-| Climate                | 2    | Temperature | `sensor.tea_room_tea_room_temperature_humidity_temperature` |
-| Climate                | 2    | Humidity    | `sensor.tea_room_tea_room_temperature_humidity_humidity`    |
-| Shutters (chips)       | 1    | Tea Room    | `cover.tea_room`                                            |
-| Safety (chips)         | 2    | Pill row    | `binary_sensor.tea_room_safety_status`                      |
-| Safety (chips)         | 2    | Smoke       | `binary_sensor.ass6_smoke_detected`                         |
-| Battery Levels (chips) | 3    | Smoke       | `sensor.ass6_battery`                                       |
-| Battery Levels (chips) | 3    | Climate     | `sensor.tea_room_tea_room_temperature_humidity_battery`     |
+The ignore rules end up in the generated backend package. All rules filter `sensor.dashboard_unavailable_devices`; `entities`, `platforms` and `night_platforms` also filter `sensor.dashboard_updates`.
 
-### Bedroom (`bedroom.yaml`)
+- `ignore.entities`: exact entity IDs.
+- `ignore.platforms`: integrations; every entity of the integration is skipped.
+- `ignore.patterns`: regular expressions matched from the start of the entity ID.
+- `ignore.restored_patterns`: the same, but only while the state is restored (orphaned registry entries).
+- `ignore.night_platforms`: integrations skipped while the sun is not above the horizon (such as `fronius`).
 
-| Section                | Span | Name        | Entities                                                  |
-| ---------------------- | ---- | ----------- | --------------------------------------------------------- |
-| Lighting               | 1    | Bedroom     | `switch.fs6_1`                                            |
-| Air Conditioner        | 1    | Bedroom     | `climate.bedroom_air_conditioner`                         |
-| Climate                | 1    | Temperature | `sensor.bedroom_bedroom_temperature_humidity_temperature` |
-| Climate                | 1    | Humidity    | `sensor.bedroom_bedroom_temperature_humidity_humidity`    |
-| Shutters (chips)       | 1    | Bedroom     | `cover.bedroom`                                           |
-| Safety (chips)         | 2    | Pill row    | `binary_sensor.bedroom_safety_status`                     |
-| Safety (chips)         | 2    | Smoke       | `binary_sensor.ass2_smoke_detected`                       |
-| Battery Levels (chips) | 3    | Smoke       | `sensor.ass2_battery`                                     |
-| Battery Levels (chips) | 3    | Climate     | `sensor.bedroom_bedroom_temperature_humidity_battery`     |
+The list groups unavailable entities per device: excluding one entity removes only that entity, and the device stays listed while another of its entities is unavailable. The gate seeds one entity per rule (`list_sensors` in `.ci/render/fixtures/attributes.yaml`; for example `sensor.ass8_smoke_alarm_sensor_status` and `sensor.ass9_smoke_alarm_sensor_status`, which are not the smoke detectors but exist to test `restored_patterns`), and `assemble.py` checks them against the config, so a changed pattern can require a new seeded entity. The gate also needs at least one `ignore.entities` entry.
 
-### Bathrooms (`bathrooms.yaml`)
+### Change a Threshold or Wording
 
-| Section                | Span | Name          | Entities                                            |
-| ---------------------- | ---- | ------------- | --------------------------------------------------- |
-| Lighting               | 3    | Bathroom      | `switch.fds2_2`                                     |
-| Lighting               | 3    | Mirror        | `switch.fds2_1`                                     |
-| Lighting               | 3    | Toilet        | `switch.fs1_1`                                      |
-| Shutters (chips)       | 1    | Bathroom      | `cover.bathroom`                                    |
-| Safety (chips)         | 2    | Pill row      | `binary_sensor.bathrooms_safety_status`             |
-| Safety (chips)         | 2    | Toilet motion | `binary_sensor.fms1_home_security_motion_detection` |
-| Battery Levels (chips) | 3    | Toilet motion | `sensor.fms1_battery_level`                         |
+These are dashboard-only changes unless noted:
 
-### Hallways (`hallways.yaml`)
+- `thresholds.battery_low_percent`, `maintenance_due_hours`, `safety_silent_hours`, `device_low_percent`, `comfort`, `tech.row_cap`, `tech.backup_max_hours`.
+- `thresholds.grace_minutes`, `list_cap`, `list_interval_minutes`: part of the backend package.
+- `dashboard.empty`: the headline when nothing needs attention (`All quiet`).
+- Alert titles and phrases: `scripts/dashboard/js/words.json`, read by `registry.js` (a removed key shows `undefined`).
+- Room sensor texts: `alert` on a status row, or `ALERT_TEXTS`, `MOTION_TEXT` and `CLEAR_TEXT` in `backend.py` (backend package). `boot.py` hands `CLEAR_TEXT` to the scripts as `words.all_clear`, so the pages compare against the same text.
+- Page texts in the scripts, not configurable: for example `Nothing needs attention` (Attention page, `js/attention.js`) and `All OK` (batteries, `js/ui.js` and `js/room.js`); change them with their Node tests.
 
-| Section                | Span | Name                | Entities                                            |
-| ---------------------- | ---- | ------------------- | --------------------------------------------------- |
-| Lighting               | 3    | Hallway             | `switch.fs4_1`                                      |
-| Lighting               | 3    | Hallway 2           | `switch.fds1_2`                                     |
-| Lighting               | 3    | Entrance            | `switch.fs2_1`                                      |
-| Front Door             | 1    | Front Door          | `lock.entrance_door_lock`                           |
-| Front Door             | 1    | Keypad chirps       | `switch.alarm_keypad_chirps`                        |
-| Front Door             | 1    | Presence simulation | `switch.presence_simulation`                        |
-| Safety (chips)         | 2    | Pill row            | `binary_sensor.hallways_safety_status`              |
-| Safety (chips)         | 2    | Hallway smoke       | `binary_sensor.ass7_smoke_detected`                 |
-| Safety (chips)         | 2    | Entrance smoke      | `binary_sensor.ass4_smoke_detected`                 |
-| Safety (chips)         | 2    | Front door          | `binary_sensor.ring_rcs1`                           |
-| Safety (chips)         | 2    | Ring motion         | `binary_sensor.ring_rms1`                           |
-| Safety (chips)         | 2    | Fibaro motion       | `binary_sensor.fms2_home_security_motion_detection` |
-| Battery Levels (chips) | 3    | Hallway smoke       | `sensor.ass7_battery`                               |
-| Battery Levels (chips) | 3    | Entrance smoke      | `sensor.ass4_battery`                               |
-| Battery Levels (chips) | 3    | Front door          | `sensor.ring_rcs1_front_door_battery`               |
-| Battery Levels (chips) | 3    | Ring motion         | `sensor.ring_rms1_entrance_room_battery`            |
-| Battery Levels (chips) | 3    | Fibaro motion       | `sensor.fms2_battery_level`                         |
-| Battery Levels (chips) | 3    | Keypad              | `sensor.ring_keypad_battery`                        |
-| Battery Levels (chips) | 3    | Door lock           | `sensor.entrance_room_entrance_door_lock_battery`   |
+The ntfy battery limits are separate on purpose: 30 % for security devices and the blueprint default of 20 % for the others in `automation/battery/low.yaml`; neither follows `thresholds.battery_low_percent` (15 %, the dashboard limit).
 
-### Garden (`garden.yaml`)
+### Change the Theme
 
-| Section                | Span | Name         | Entities                                           |
-| ---------------------- | ---- | ------------ | -------------------------------------------------- |
-| Lighting               | 1    | Pergola      | `switch.fds4_2`                                    |
-| Weather Station        | 2    | Pill row     | `sensor.ecowitt_temp1`, `sensor.ecowitt_temp2`     |
-| Weather Station        | 2    | South        | `sensor.ecowitt_temp1`, `sensor.ecowitt_humidity1` |
-| Weather Station        | 2    | North        | `sensor.ecowitt_temp2`, `sensor.ecowitt_humidity2` |
-| Shutters (chips)       | 1    | Garden Door  | `cover.garden_door`                                |
-| Safety (chips)         | 2    | Pill row     | `binary_sensor.garden_safety_status`               |
-| Safety (chips)         | 2    | Garden door  | `binary_sensor.ring_rcs3`                          |
-| Battery Levels (chips) | 3    | South sensor | `binary_sensor.ecowitt_batt1`                      |
-| Battery Levels (chips) | 3    | North sensor | `binary_sensor.ecowitt_batt2`                      |
-| Battery Levels (chips) | 3    | Garden door  | `sensor.ring_rcs3_garden_door_battery`             |
+- Status tokens, palettes and paper colors: `scripts/dashboard/theme/page.yaml`, under `modes.light` and `modes.dark`. The gate renders both modes. `modes.<mode>.primary-text-color` there also sets the text color of the section themes (`text_colors` in `themes.py`; removing it fails the build); the secondary text color stays in `SECONDARY_TEXT` of `themes.py`.
+- Section row heights, gaps and text sizes: `SECTIONS` and `SECTION_COMMON` in `themes.py`.
+- The base `theme/origami.yaml`: keep the fork header; add every change to its `# Changes:` lines (the notice guard checks the markers).
+- Use tokens in cards (`var(--blue-color)`, `var(--warn-tint-hue)`), never hex values or `card-mod`.
+- What deploys: the themes change, which restarts Home Assistant, and the dashboards change too (the build ID hashes the base theme). Look at both modes with `SHOTS` (below).
 
-### Utility (`utility.yaml`)
+### Add a New Card Kind
 
-| Section                | Span | Name           | Entities                                                                         |
-| ---------------------- | ---- | -------------- | -------------------------------------------------------------------------------- |
-| Lighting               | 3    | Utility Room   | `switch.fs10_1`                                                                  |
-| Lighting               | 3    | Storage Room   | `switch.fs3_1`                                                                   |
-| Washing Machine        | 3    | Pill row       | `sensor.washing_machine_status`                                                  |
-| Washing Machine        | 3    | Pill row       | `binary_sensor.washing_machine_active`, `sensor.washing_machine_end_time`        |
-| Washing Machine        | 3    | Pill row       | `binary_sensor.washing_machine_active`, `sensor.lg_washer_temperature`           |
-| Washing Machine        | 3    | Pill row       | `binary_sensor.washing_machine_active`, `sensor.lg_washer_spin`                  |
-| Washing Machine        | 3    | Pill row       | `binary_sensor.washing_machine_active`, `sensor.lg_washer_course`                |
-| Washing Machine        | 3    | Pill row       | `binary_sensor.lg_washer_pre_wash`, `binary_sensor.washing_machine_active`       |
-| Washing Machine        | 3    | Pill row       | `binary_sensor.lg_washer_intensive_wash`, `binary_sensor.washing_machine_active` |
-| Shutters (chips)       | 1    | Storage Room   | `cover.storage_room`                                                             |
-| Safety (chips)         | 2    | Pill row       | `binary_sensor.utility_safety_status`                                            |
-| Safety (chips)         | 2    | Smoke          | `binary_sensor.ass5_smoke_detected`                                              |
-| Safety (chips)         | 2    | Leak           | `binary_sensor.ffs2_water_leak_detected`                                         |
-| Safety (chips)         | 2    | Storage motion | `binary_sensor.fms3_home_security_motion_detection`                              |
-| Safety (chips)         | 2    | Storage window | `binary_sensor.ring_rcs2`                                                        |
-| Battery Levels (chips) | 3    | Storage motion | `sensor.fms3_battery_level`                                                      |
-| Battery Levels (chips) | 3    | Storage window | `sensor.ring_rcs2_front_window_battery`                                          |
-| Battery Levels (chips) | 3    | Leak           | `sensor.ffs2_battery_level`                                                      |
-| Battery Levels (chips) | 3    | Smoke          | `sensor.ass5_battery`                                                            |
+A new kind of card is code. The steps for a device kind, here a hypothetical `fan`:
 
-### Safety status sensors (`template/safety_status.yaml`)
+1. Schema: add the variant to `DEVICES` in `schema/spec.py` with `_device("fan", {...required...}, {...optional...})`. Entity keys are walked automatically; an entity ID built from parts (like the printer's `prefix` plus `suffix`) must be added in `device_entities` in `schema/entities.py`. If only one per room makes sense, add the kind to the count check in `_room_problems` of `schema/checks.py`.
+1. JS helper: add a named helper to `js/room.js` that takes the entity (`fanLine(entity)`) and list it in the object `createRoomPage` returns, so a field can call `P.fanLine(...)`; the Python builder holds no markup logic.
+1. Builder: copy `toggle_card` in `rooms/controls.py` (`well`, `background`, `tile_styles`, `TILE_GRID`, `CARD_BG`, `without_background`); `button_card` passes every JavaScript body through `view_field()`, which prepends the helpers it names; a style or nested card that reads helpers calls `view_field()` itself. Put constant style rules before the JavaScript ones: only the rules before the first JavaScript rule of a list go into a shared style template.
+1. Registration: add `"fan": DeviceKind(card=...)` (a card), `DeviceKind(row=...)` (a Status table row) or both to `DEVICE_KINDS` in `rooms/devices.py`. `card` is a builder `Callable[[dict, dict], dict]` (room, device) that returns one card dict: one card per device, unless it needs two (a hero plus a detail card); then register two kinds. `test_every_device_kind_of_the_schema_has_a_builder` keeps `DEVICE_KINDS` equal to `DEVICES.variants`.
+1. Layout, for a kind with a card: add it to `CARD_ORDER` in `rooms/page.py` and to the hand-written `items` dict in `card_sections` of the same file (`"fan": [("fan", d) for d in devices if d["kind"] == "fan"]`); without the `items` entry the build fails with a `KeyError`. A row-only kind needs neither.
+1. Theme: tokens only; new tokens go into `theme/page.yaml` for both modes.
+1. Gate fixture: once the config holds a `fan.*` entity, the gate stops with `no entry for domain` until `.ci/render/fixtures/attributes.yaml` has a `fan` entry; unit tests do not trigger this.
+1. Tests: a Python test in `tests/test_views.py` and a Node test in `js/test_room.mjs`. A whole new script file also needs an entry in `SOURCES` of `boot.py`, a `create*` argument in the `origamiBoot` call and in `build` of `js/boot.js`, the name in `VIEW_NAMES` of `boot.py`, and fixtures in `js/fixtures/`.
+1. Docs: add the kind to [Add a Device Card](#add-a-device-card), to the `devices` line of the room entry under [Config Reference](#config-reference), and to the card order sentence under [Pages](#pages).
 
-| Entity                                    | Alarm entities (red)                                                                                                                                                                                                                                                                                                                                                                                        | Attention entities (orange)                                                     |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `binary_sensor.house_safety_status`       | `alarm_control_panel.ring_control_panel`, `binary_sensor.ass1_smoke_detected`, `binary_sensor.ass2_smoke_detected`, `binary_sensor.ass3_smoke_detected`, `binary_sensor.ass4_smoke_detected`, `binary_sensor.ass5_smoke_detected`, `binary_sensor.ass6_smoke_detected`, `binary_sensor.ass7_smoke_detected`, `binary_sensor.ffs1_water_alarm_water_leak_detected`, `binary_sensor.ffs2_water_leak_detected` | `binary_sensor.ring_rcs1`, `binary_sensor.ring_rcs2`, `binary_sensor.ring_rcs3` |
-| `binary_sensor.living_room_safety_status` | `binary_sensor.ass3_smoke_detected`, `binary_sensor.ffs1_water_alarm_water_leak_detected`                                                                                                                                                                                                                                                                                                                   | `binary_sensor.ring_rcs3`                                                       |
-| `binary_sensor.office_safety_status`      | `binary_sensor.ass1_smoke_detected`                                                                                                                                                                                                                                                                                                                                                                         | none                                                                            |
-| `binary_sensor.tea_room_safety_status`    | `binary_sensor.ass6_smoke_detected`                                                                                                                                                                                                                                                                                                                                                                         | none                                                                            |
-| `binary_sensor.bedroom_safety_status`     | `binary_sensor.ass2_smoke_detected`                                                                                                                                                                                                                                                                                                                                                                         | none                                                                            |
-| `binary_sensor.hallways_safety_status`    | `binary_sensor.ass4_smoke_detected`, `binary_sensor.ass7_smoke_detected`                                                                                                                                                                                                                                                                                                                                    | `binary_sensor.ring_rcs1`                                                       |
-| `binary_sensor.utility_safety_status`     | `binary_sensor.ass5_smoke_detected`, `binary_sensor.ffs2_water_leak_detected`                                                                                                                                                                                                                                                                                                                               | `binary_sensor.ring_rcs2`                                                       |
-| `binary_sensor.bathrooms_safety_status`   | `alarm_control_panel.ring_control_panel`, `binary_sensor.fms1_home_security_motion_detection`                                                                                                                                                                                                                                                                                                               | none                                                                            |
-| `binary_sensor.garden_safety_status`      | none                                                                                                                                                                                                                                                                                                                                                                                                        | `binary_sensor.ring_rcs3`                                                       |
+```python
+def test_a_fan_in_the_config_gets_its_card(self):
+    config = yaml.safe_load(yaml.safe_dump(CONFIG))
+    office = next(r for r in config["rooms"] if r["id"] == "office")
+    office["devices"].append(
+        {"kind": "fan", "name": "Fan", "entity": "fan.example", "icon": "mdi:fan", "color": "teal"}
+    )
+    validate(config)
+    cards = [n for n in walk(room_view(config, office)) if n.get("entity") == "fan.example"]
+    self.assertTrue(cards)
+```
 
-### Groups (`group/*.yaml`)
+```js
+test("fanLine: an idle fan reads Off", () => {
+  const s = QUIET();
+  s["fan.example"] = st("off");
+  const { R, ui, win } = build(s);
+  assert.equal(createRoomPage(R, ui, CONFIG, win)("office").fanLine("fan.example"), "Off");
+});
+```
 
-| Group                             | Members                                                                                                                                                                                                                                                           |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `group.safety_smoke_detectors`    | `binary_sensor.ass1_smoke_detected`, `binary_sensor.ass2_smoke_detected`, `binary_sensor.ass3_smoke_detected`, `binary_sensor.ass4_smoke_detected`, `binary_sensor.ass5_smoke_detected`, `binary_sensor.ass6_smoke_detected`, `binary_sensor.ass7_smoke_detected` |
-| `group.safety_water_leak_sensors` | `binary_sensor.ffs1_water_alarm_water_leak_detected`, `binary_sensor.ffs2_water_leak_detected`                                                                                                                                                                    |
-| `group.safety_doors_and_windows`  | `binary_sensor.ring_rcs1`, `binary_sensor.ring_rcs2`, `binary_sensor.ring_rcs3`                                                                                                                                                                                   |
+```bash
+# the Python suites; mise.toml shows the unittest discover commands (-t scripts for the generator)
+mise run test:python
+# the Node suites (yarn test, every js/test_*.mjs)
+mise run test:js
+```
 
-### Template entities (`template/*.yaml`)
+Then add the device to the config and look at it:
 
-| Entity                                    | Name                       | File                    | Updates       |
-| ----------------------------------------- | -------------------------- | ----------------------- | ------------- |
-| `sensor.house_ac_status`                  | House: AC Status           | `dashboard_status.yaml` | state-based   |
-| `sensor.house_battery_status`             | House: Battery Status      | `dashboard_status.yaml` | trigger-based |
-| `sensor.solar_produced_today`             | Solar: Produced Today      | `energy.yaml`           | state-based   |
-| `sensor.grid_exported_today`              | Grid: Exported Today       | `energy.yaml`           | state-based   |
-| `sensor.grid_imported_today`              | Grid: Imported Today       | `energy.yaml`           | state-based   |
-| `sensor.solar_own_use_power`              | Solar: Own Use             | `energy.yaml`           | state-based   |
-| `sensor.solar_own_use_today`              | Solar: Own Use Today       | `energy.yaml`           | state-based   |
-| `binary_sensor.house_safety_status`       | House: Safety Status       | `safety_status.yaml`    | state-based   |
-| `binary_sensor.living_room_safety_status` | Living Room: Safety Status | `safety_status.yaml`    | state-based   |
-| `binary_sensor.office_safety_status`      | Office: Safety Status      | `safety_status.yaml`    | state-based   |
-| `binary_sensor.tea_room_safety_status`    | Tea Room: Safety Status    | `safety_status.yaml`    | state-based   |
-| `binary_sensor.bedroom_safety_status`     | Bedroom: Safety Status     | `safety_status.yaml`    | state-based   |
-| `binary_sensor.hallways_safety_status`    | Hallways: Safety Status    | `safety_status.yaml`    | state-based   |
-| `binary_sensor.utility_safety_status`     | Utility: Safety Status     | `safety_status.yaml`    | state-based   |
-| `binary_sensor.bathrooms_safety_status`   | Bathrooms: Safety Status   | `safety_status.yaml`    | state-based   |
-| `binary_sensor.garden_safety_status`      | Garden: Safety Status      | `safety_status.yaml`    | state-based   |
-| `sensor.washing_machine_phase`            | Washing Machine: Phase     | `washing_machine.yaml`  | state-based   |
-| `sensor.washing_machine_status`           | Washing Machine: Status    | `washing_machine.yaml`  | state-based   |
-| `binary_sensor.washing_machine_active`    | Washing Machine: Active    | `washing_machine.yaml`  | state-based   |
-| `sensor.washing_machine_end_time`         | Washing Machine: End Time  | `washing_machine.yaml`  | trigger-based |
-| `sensor.weather_today_low`                | Weather: Today Low         | `weather.yaml`          | trigger-based |
-| `sensor.weather_today_high`               | Weather: Today High        | `weather.yaml`          | trigger-based |
-| `sensor.weather_updated`                  | Weather: Updated           | `weather.yaml`          | state-based   |
-| `binary_sensor.weather_data_stale`        | Weather: Data Stale        | `weather.yaml`          | state-based   |
+```bash
+# screenshots land in build/shots: overview-<tablet|phone>-<light|dark>.png, <view>-tablet-light.png, <view>-tablet-dark.png, <view>-phone-light.png, tech-hub-tablet-<light|dark>.png
+SHOTS=build/shots mise exec -- .ci/render/run.sh stable
+```
 
-### Utility meters (`packages/*.yaml`)
+What deploys: dashboards only, unless the kind needs a new frontend component, which changes the module list and restarts.
 
-| Entity                      | Source                                             | Cycle | File          |
-| --------------------------- | -------------------------------------------------- | ----- | ------------- |
-| `sensor.solar_energy_today` | `sensor.pv_inverter_energy_total_fronius_inverter` | daily | `energy.yaml` |
-| `sensor.grid_import_today`  | `sensor.energy_meter_tpi`                          | daily | `energy.yaml` |
-| `sensor.grid_export_today`  | `sensor.energy_meter_tpo`                          | daily | `energy.yaml` |
+## Checks and the Render Gate
+
+`mise run check` runs every linter and test (about 3 minutes; the lifecycle suite alone takes about 2, since its tool timeouts of 120 s run out). Setup and the other commands are under Development in `README.md`. The render gate runs one Home Assistant container per channel (`stable`, `beta`, `dev`); in CI all three block, each has 20 minutes, an infrastructure failure is retried once and a failed check never:
+
+```bash
+# render, check_config, boot and browser checks in one Home Assistant container; beta and dev work the same way
+mise exec -- .ci/render/run.sh stable
+```
+
+- Needs: podman or docker (on macOS a running `podman machine`), Google Chrome (found through Playwright's `chrome` channel; set `CHROME_PATH` for another binary such as Chromium), port 8123 (`PORT`), pytest, pytest-playwright and Playwright (`mise run install:gate`) and network: it pulls `ghcr.io/home-assistant/home-assistant:<channel>`, installs packages in the container and downloads the components, partly through the GitHub API (set `GITHUB_TOKEN` against its rate limit).
+- Environment: `SITE`, `STARTUP_TIMEOUT` (in s, default `180`), `HA_IMAGE`, `PORT`, `CHROME_PATH`, `GITHUB_TOKEN`, `SIZE_BUDGET_KB` (the validator default is 4096 KiB, CI sets 1900, so a local run can pass and CI fail), `SHOTS` (read on the host side only; a folder for full-page screenshots, names in [Add a New Card Kind](#add-a-new-card-kind)).
+- It writes only to the git-ignored `build/`. The exit trap removes the container and `build/render` on every exit; there is no option to keep them. A failed browser test leaves a full-page screenshot under `build/gate/`.
+- Arguments after the channel go to pytest. The setup always runs in full; `-k` selects tests by name (pytest exits 5 when it selects none, which counts as a failed check):
+
+```bash
+# only the Overview tests, with a Playwright trace of each failed test under build/gate/
+mise exec -- .ci/render/run.sh stable -k overview --tracing retain-on-failure
+```
+
+### What the Gate Does
+
+1. Starts the image of the channel and runs `configuration.sh`, `prepare.sh` (real downloads) and `render.sh` in it.
+1. Runs the output validator and `check_config` on the merged tree with the fixtures `.ci/secrets.yaml` (stand-in secrets) and `.ci/env` (stand-in `!env_var` values); `nightly.sh` sources `.ci/env` too, since the nightly check has no placeholders. Add an entry there when the configuration starts to read a new secret or variable.
+1. `assemble.py` builds a CI config folder (`.ci/render/configuration.yaml` with a sqlite recorder and a template weather entity, plus the real generated folder, packages, automations, blueprints, shell and rest commands and `lovelace/`) and writes `plan.json`: a fake state per configured entity from `fixtures/attributes.yaml` (graph series posted twice, Plotly needs two points), the quiet registry scenario from `fixtures/quiet.yaml` (states in which no alert is active), seeded entities for the list sensors, theme variables and services.
+1. Boots Home Assistant, onboards a user and posts the states.
+1. The pytest tests in `.ci/render/gate/` check, in this order (`test_backend.py`, `test_browser.py`, `test_nightly.py`; `conftest.py` onboards and posts the states, `common.py` holds the REST helpers; each browser test opens its own page):
+   - Sync: the Start and Watchdog automations load; every shell command the sync automations call exists as a service; the watchdog condition, rendered through `/api/template`, is true for a result from yesterday or midnight today and false for one after tonight's start (it reads the start time from the condition and uses the later of now and start plus 1 minute, correct because the CI config runs in UTC).
+   - Backend sensors: the package sensors exist; the list sensors list a seeded outage and update and skip the entities their ignore rules match; every module is served; blueprint automations load.
+   - Groups and room sensors: the generated groups hold the registry sensors; every room sensor turns on with the exact text of each alarm row and reads `All clear` again, stays off with the summary naming an open contact, and alarms for `armed_motion` while the alarm panel is `armed_away`.
+   - House sensor: it reacts to a smoke and a leak event (entities from `plan.json`, none hard-coded).
+   - Overview: modules, version, headline, pill, popup open and close, weather, room cards, no NaN, the license link.
+   - Themes: a set of theme variables resolves in light and dark for `Origami` and `origami_page`.
+   - Views: every view draws, the first room draws its Plotly graph, the Tech Hub draws.
+   - Console: no error, including the registry's swallowed rule warnings.
+   - Nightly flow (`nightly.sh`): a new automation goes through `sync.sh run` (check, swap, one restart POST with the token to a stub endpoint), `input_datetime.sync_last_result` changes, the real `shell_command.sync_configuration_started` clears the marker through a stand-in `/scripts/sync_configuration.sh`, and a second run finds nothing to change.
+
+### What It Cannot Check
+
+- Renamed or removed entities: it posts a state for every configured ID. On the real instance `sensor.dashboard_missing_entities` lists them on the Tech Hub.
+- Real data, history, forecasts and hand-written template sensors (`template/` is not loaded; posted states stand in).
+- Layout, long texts and the look: check screenshots (`SHOTS`) and the tablet.
+- A wrong text constant: the expected texts come from the same constants as the generator.
+- Notifications that blueprints send: the smoke and moisture triggers need more than a state posted over REST.
+
+### Reading a Failure
+
+- Exit codes of `run.sh`: 0 pass; 1 a check or lifecycle step failed, or the setup is wrong (unknown channel, no container runtime, a pytest usage or collection error), never retried; 3 image pull, startup timeout, component download, onboarding or state posting failure, retried once. pytest also exits 3 on an internal error, which is retried too.
+- `[ci] step <name> exit code: 2`: a lifecycle step failed; the lines above it name the cause (`invalid config ...` lists the YAML paths).
+- `[validate] ...`: an output rule broke, with file and line.
+- `check_config` output: a configuration error in the merged tree, often a secret or `!env_var` the `.ci/` fixtures lack.
+- pytest output: one `PASSED`, `FAILED`, `SKIPPED` or `ERROR` line per test, the assertion of each failure with its message, the 5 slowest steps and a summary, then the last 40 lines of the Home Assistant log. A console error fails the browser test at teardown (`ERROR at teardown`) and names the message and the script URL. `infrastructure failure: ...` names the request that failed during the onboarding.
+- A failure on `beta` or `dev` only, with `stable` green and no related change in the branch, is an upstream Home Assistant or frontend change: adapt the dashboard so it works on the new version (and still on stable); never mute or loosen a check. A failure on every channel is a repository bug.
+
+### Offline Partial Check
+
+Without podman, Chrome or network, the lifecycle steps, the validator and the assembly still run against empty folders under `build/`. This is a partial check: prepare is skipped, so render warns about missing components, and nothing boots.
+
+```bash
+# a fresh data folder
+rm -rf build/offline && mkdir -p build/offline/data
+# merge the configuration into the data folder, as container.sh does (the output folder must be empty; exit 2 is an error)
+mise exec -- bash lifecycle/configuration.sh "$PWD/build/offline/data" "$PWD" vie "$PWD/build/offline/data"
+# render the dashboard (exit 2 is an error; warns about the uninstalled components)
+SITE=vie mise exec -- bash lifecycle/render.sh "$PWD/build/offline/data" "$PWD"
+# the output rules with the CI size budget
+mise exec -- python3 -I .ci/validate/validate_output.py build/offline/data/dashboard_generated --max-size-kb 1900
+# the CI config folder and plan.json, as the gate builds them
+cp .ci/secrets.yaml build/offline/data/secrets.yaml
+PYTHONPATH="$PWD/scripts" mise exec -- python3 -P .ci/render/assemble.py --repo "$PWD" --data build/offline/data --ci build/offline/ci --info build/offline/info --site vie
+```
+
+A scratch copy of the repository for experiments must leave out `gcp-*.json`, `local.env`, `sites/*/configuration/secrets.yaml` and `.git`.
+
+## Before the First Deploy
+
+The order and the reasons are in the [Runbook](README.md#runbook) of `README.md`.
+
+- [ ] Create the access token and store it as `sync_ha_token` in `sites/vie/configuration/secrets.enc.yaml`.
+- [ ] Back up the managed entries of `/config`.
+- [ ] Roll out the new cluster wrapper with its fallback, before the merge ([Cluster Wrapper](README.md#cluster-wrapper)).
+- [ ] Merge the branch.
+- [ ] Run the first deploy by hand the same day, before 00:01:10; if the pod started after the merge, the startup path already deployed: check `check_config.log` in the state folder instead.
+- [ ] Remove the orphans ([Orphans After the First Deploy](#orphans-after-the-first-deploy)).
+- [ ] Add these job names to `requiredChecks` in the github-infrastructure repository: `Conform`, `lint:python`, `lint:notice`, `lint:yaml`, `lint:shell`, `lint:actions`, `lint:js`, `lint:markdown`, `test:python`, `test:lifecycle`, `test:js`, `Verify Home Assistant Configuration (stable, vie)`, `(beta, vie)` and `(dev, vie)`.
+
+## Deploying
+
+Merging to `main` is the deploy. git-sync (a sidecar in the pod that pulls the repository) follows `main`; when it pulls is set in the cluster apps repository, not here. The nightly run applies whatever git-sync has pulled by then; a branch push or a draft PR never reaches the pod. Times are Home Assistant's, Europe/Vienna.
+
+### Nightly Run
+
+At 00:01:10 the automation `System: Sync Configuration Start` runs `shell_command.sync_configuration`, which starts `/bin/sh /scripts/sync_configuration.sh run` detached. The wrapper (cluster apps repository) decrypts the secrets and calls `lifecycle/sync.sh run`. The steps (stage, compare, check, swap, marker) and the env variables are under "Deploying in One Pass" in `README.md`; the output is `sync.log` in the state folder. The pod start runs `sync.sh true` in the init container: the same deploy without REST calls, always exit 0.
+
+A changed path restarts Home Assistant unless it matches `NO_RESTART` in `sync.sh`: `dashboard_generated/dashboards/*`, `.gitkeep`, `*/.gitkeep` and `secrets.enc.yaml`. Everything else restarts: other generated files (themes, modules), packages, automations, `custom_components/`, `www/` and `configuration.yaml`. A restart is one POST of `homeassistant.restart` with the token; Home Assistant refuses it on an invalid config, and the failure notice follows.
+
+- `run` always sets `input_datetime.sync_last_result` first, then restarts if `restart_needed` exists, so a failed post is retried by the next run.
+- Without the token (secret `sync_ha_token`, or `SYNC_HA_TOKEN`), `run` logs the error and, when a restart is due, notifies to restart by hand.
+- A usage error of `sync.sh` exits 2 and prints the usage; `true` ignores extra arguments with a warning.
+
+Automations in `common/configuration/automation/system/sync_configuration.yaml`:
+
+- `System: Sync Configuration Start`: at 00:01:10 (id `nightly`) runs `shell_command.sync_configuration`; at every Home Assistant start (id `start`) runs `shell_command.sync_configuration_started`, which deletes the marker because a start applies the files on disk.
+- `System: Sync Configuration Watchdog`: at 00:46:10 notifies when the `timestamp` attribute of `input_datetime.sync_last_result` (`common/configuration/input_datetime/sync_configuration.yaml`) is not a number or is earlier than today's 00:01:10, with no tolerance; the 45 minutes cover the step limits (prepare 15, check 3), and the Vienna DST changes at 02:00 and 03:00 fall outside the window. The helper's initial value alarms too. The message ends "check the cluster wrapper, the secret sync_ha_token or the helper".
+
+Both shell commands call the wrapper through `/bin/sh /scripts/sync_configuration.sh`. `.ci/render/nightly.sh` installs a stand-in wrapper so `started` runs in CI.
+
+### The Check
+
+- `check_config.sh` fails on a non-zero exit or an output line starting with `ERROR:`. The full log goes to `check_config.log` and, on failure, to stderr (the pod log).
+- The notice holds at most 3 problem lines of the log: lines with `Authorization`, `Bearer` followed by a space, or `://user:pass@` are dropped, each line is cut at the first whitespace-delimited `got` (case-insensitive, the value voluptuous prints), the text after `password`, `token`, `secret` or `key` followed by `=` or `:` is redacted, and each line is cut to 160 characters.
+- The default command runs under `timeout -k 10 <CHECK_CONFIG_TIMEOUT>` (default 180 s); exit codes 124, 137 and 143 read as "timed out or was killed". A timeout leaves the live tree untouched, so a change cannot deploy until the check finishes in time.
+- `prepare.sh` runs under `timeout -k 10 <PREPARE_TIMEOUT>`, so a blackholed network cannot stall the start.
+- Known gaps: components are installed live before the check, so a failed check does not undo a component update (a failed download or digest keeps the old version); a component-only change with a failed check gets no restart; a crash in the middle of the swap leaves a mixed tree until the next run, which puts the aside entries back first.
+
+### State Files
+
+- State folder (`STATE_PATH`, exported by the wrapper; default `<CONFIG_PATH>/.sync_state` with `CONFIG_PATH` `/config`): `sync.log` (output of the last nightly run), `sync.lock`, `check_config.log`, `<step>.err` (stderr of a step), `tree.manifest`, `tree.manifest.new` (temporary), `changes` (paths that `prepare.sh` reports), `restart_needed` (the marker) and the component state of `prepare.sh`.
+- Config folder: `.sync_staging/` and `.sync_aside/` (temporary, during a deploy or swap).
+
+### Running a Deploy by Hand
+
+This needs the owner's approval for that action (`AGENTS.md`). After git-sync has the commit:
+
+```bash
+# the nightly flow now; it prints nothing, the output goes to sync.log in the state folder
+kubectl exec <pod> -c home-assistant -- /bin/sh /scripts/sync_configuration.sh run
+```
+
+If no restart follows, read `sync.log` and `check_config.log`. The first deploy follows the [Runbook](README.md#runbook) in `README.md`.
+
+### Orphans After the First Deploy
+
+The old lifecycle (`configuration.sh` and `prepare.sh`, one combined hash, `rm -rf` plus copy per top-level entry) left no manifest. The first deploy replaces each top-level entry that the new tree still has as a whole, so deleted files inside them, such as `template/safety_status.yaml`, `template/dashboard_status.yaml`, the removed blueprints and the old `lovelace/` files, cannot load again. Only whole entries that the new `configuration.yaml` never includes stay, plus old downloads: `dashboards/`, `frontend/`, `group/` (with `group/safety.yaml`; nothing includes the folder), `influxdb/`, `ui-lovelace.yaml`, `ui-lovelace-playground.yaml`, `www/community/` (vacuum-card, button-card, ha-sankey-chart, mushroom, apexcharts-card, bubble-card, modern-circular-gauge, advanced-camera-card; nothing loads them, since the module list is generated and `resource_mode` is `yaml`, but vacuum-card must never load) and the folder of the beecho01/material-symbols integration in `custom_components/` (its name is not in this repository; look it up on the pod).
+
+The owner approves each deletion:
+
+```bash
+# owner approves each deletion; run inside the Home Assistant container
+rm -rf /config/dashboards /config/frontend /config/group /config/influxdb
+rm -f /config/ui-lovelace.yaml /config/ui-lovelace-playground.yaml
+rm -rf /config/www/community
+```
+
+Home Assistant recreates its default `blueprints/script/homeassistant/confirmable_notification.yaml` after a deploy replaced `blueprints/`; that churn is harmless.
+
+## Rolling Back
+
+The repository on `main` before the merge has no `lifecycle/sync.sh`, while the new wrapper runs `exec bash <repo>/lifecycle/sync.sh "$@"`. A plain revert of the merge therefore breaks the nightly run (exit 127 under `set -eu`) and the init container, so the pod cannot start. Roll back in one of two ways:
+
+- Once the wrapper falls back to the old behavior when `lifecycle/sync.sh` is missing (outline in [Cluster Wrapper](README.md#cluster-wrapper)), revert the merge commit; a pod delete applies it.
+- Until then, either revert only the dashboard commits in a forward-fix commit that keeps `lifecycle/`, or revert the wrapper in the cluster apps repository first and the merge second; the forward fix is the default.
+
+Entities that only the reverted version generated stay in the entity registry as orphans (for example `sensor.dashboard_*`); delete them under Settings, Entities. The safety sensors keep their unique IDs across versions.
+
+If Home Assistant is down or in recovery mode: fix forward as above, then delete the pod (`kubectl delete pod <pod>`, the owner's cluster access). A new pod re-runs every init container and git-sync clones the newest `main`; a revert alone is not enough, because Kubernetes retries only the failed init container and does not re-run git-sync. The owner's monitoring outside Home Assistant reports an outage.
+
+## Known Pitfalls
+
+| Symptom                                                 | Cause                                                                                                                        | Fix                                                                                                                   |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| No dashboard loads at all, not even the default         | A card registers a frontend element twice (`vacuum-card`)                                                                    | Remove it from `components.yaml`; add cards one at a time                                                             |
+| The render stops with "invalid config"                  | A typo or missing entry in `config.yaml`                                                                                     | Each listed problem names its YAML path                                                                               |
+| A card shows "Custom element doesn't exist"             | A module failed to load or was omitted                                                                                       | Check the generator warnings and `components.yaml`; the gate fails on it                                              |
+| A tablet shows the old dashboard                        | It has not checked the version yet                                                                                           | Reload once; it checks again when shown after 10 minutes                                                              |
+| A renamed entity shows "no report" or an empty value    | The config still names the old ID; the gate cannot see it                                                                    | Search the repository for the old ID; the Tech Hub lists missing entities                                             |
+| A room or the house reports "Safety groups missing"     | A generated group is empty or the package did not load                                                                       | Check `packages/dashboard_backend.yaml` and the group reload                                                          |
+| A JavaScript field breaks after a script change         | A missing semicolon between concatenated files, or `]]]`                                                                     | Run `mise run lint:js`; `boot.py` refuses `]]]`                                                                       |
+| "Status check incomplete" on every page                 | A registry rule throws (often a changed state shape)                                                                         | The browser console names the rule; the gate fails on it too                                                          |
+| New template entities never appear                      | `template:` included with `!include_dir_merge_named`                                                                         | Template files are lists: keep `!include_dir_merge_list`                                                              |
+| `lovelace: mode: yaml` has no effect                    | Removed in Home Assistant 2026.8                                                                                             | Register dashboards under `dashboards:`; the key `lovelace` replaces the Overview                                     |
+| "Template loop detected", state and attributes disagree | A state-based template iterates its own domain                                                                               | Make it trigger-based                                                                                                 |
+| A value lags one update behind                          | The template reads `this`                                                                                                    | Compute every field from live states                                                                                  |
+| Today values `unknown` after deploying                  | New utility meters have no reading yet                                                                                       | Display sensors count unknown as 0; `utility_meter.calibrate` once                                                    |
+| `as_timestamp got invalid input 'None'`                 | A sun attribute is missing at startup                                                                                        | Pass a default: `as_timestamp(value, none)`                                                                           |
+| A notification is sent twice                            | A state trigger fires on every transition into the state                                                                     | `to` plus `not_from`; make the template sensor unavailable with its source                                            |
+| A device is listed as unavailable that is no problem    | A flaky diagnostic entity or an orphaned registry entry                                                                      | Add it to `ignore.entities` or a pattern                                                                              |
+| The gate stops with "no entry for domain"               | A configured entity of a domain the CI fixture lacks                                                                         | Add the domain to `.ci/render/fixtures/attributes.yaml`                                                               |
+| The gate stops with "no entry in fixtures/quiet.yaml"   | A new entity under `registry.pill`, `ups`, `washer` or `inverter`                                                            | Add its quiet state to `.ci/render/fixtures/quiet.yaml`                                                               |
+| The gate stops with `list_sensors.<role> ... ignore`    | An `ignore` rule changed, so a seeded entity no longer fits its role                                                         | Change the entity under `list_sensors` in `attributes.yaml` or the rule                                               |
+| The Watchdog alarms although the sync ran               | The secret `sync_ha_token` is missing or revoked, so the helper was not set; or the helper is missing; or the wrapper failed | Read `sync.log`; on the first night it alarms only if the nightly run failed or never ran, and then the alarm is real |
+
+## Open Topics
+
+Ideas and dropped items. Check here before proposing something; it may have been decided.
+
+| Topic                                   | Status  | Notes                                                                                                                         |
+| --------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Alert rules in the backend              | Planned | Move the registry rules to backend sensors together with notifications; this removes `registry.js` and its tests              |
+| Wrapper fallback for a rollback         | Planned | The wrapper falls back to the old steps when `lifecycle/sync.sh` is missing ([Rolling Back](#rolling-back))                   |
+| Minimal native fallback dashboard       | Dropped | `home-basic` was planned; the rollback restores the old dashboard and the gate catches a broken module                        |
+| Mutation tests in CI                    | Dropped | Unit tests render an extended config instead (`test_views.py`)                                                                |
+| Sidebar contents for all users          | Parked  | Stored per user; no system setting. `custom-sidebar` would patch the frontend                                                 |
+| `utility_meter/` include folder         | Future  | Worth it beyond the three energy meters                                                                                       |
+| Start presence simulation automatically | Idea    | Turn it on when armed away, off when disarmed                                                                                 |
+| Washing machine energy                  | Idea    | `sensor.lg_washer_energy` resets per run; could go into the Energy dashboard as a device                                      |
+| Outdoor temperature from a station      | Idea    | The Overview temperature is a Met.no model value; Ecowitt North is a measurement                                              |
