@@ -28,25 +28,23 @@ recorder:
   db_url: !env_var POSTGRESQL_URI
   db_max_retries: 15
   db_retry_wait: 3
+  exclude:
+    entity_globs:
+      - sensor.dashboard_*
 
 prometheus:
   namespace: homeassistant
 
-# default_config:
 assist_pipeline:
 bluetooth:
 cloud:
 conversation:
 dhcp:
 energy:
-# file:
 go2rtc:
 history:
 homeassistant_alerts:
-# logbook:
-# media_source:
 mobile_app:
-# my:
 ssdp:
 stream:
 sun:
@@ -59,8 +57,14 @@ network:
 
 system_health:
 
-frontend: !include_dir_merge_named frontend
-lovelace: !include_dir_merge_named lovelace
+# the generated folders are directory includes only: a missing or empty folder leaves the core config valid
+frontend:
+  themes: !include_dir_merge_named dashboard_generated/themes
+  extra_module_url: !include_dir_merge_list dashboard_generated/modules/extra_module_url
+lovelace:
+  resource_mode: yaml
+  dashboards: !include_dir_merge_named lovelace
+  resources: !include_dir_merge_list dashboard_generated/modules/resources
 
 counter:
 
@@ -78,7 +82,6 @@ tts:
 automation: !include_dir_merge_list automation
 script: !include_dir_merge_named script
 scene: !include_dir_merge_list scene
-group: !include_dir_merge_named group
 switch: !include_dir_merge_list switch
 sensor: !include_dir_merge_list sensor
 device_tracker: !include_dir_merge_list device_tracker

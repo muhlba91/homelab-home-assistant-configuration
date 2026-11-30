@@ -1,9 +1,6 @@
 ---
-# Washing machine (Utility > Washing machine panel, Overview row while active).
-# Source: the LG washer integration (its lg_washer entities). Course, doses and
-# initial time keep the last run's value; spin and temperature are unknown
-# when idle. The dashboard therefore shows settings only while a cycle is
-# active, and hides stale values.
+# Washing machine for the Utility panel and the Overview row, from the LG washer integration.
+# Course, doses and initial time keep the last run's value, so the dashboard shows settings only while a cycle is active.
 
 # Phase: the only place the raw status values are grouped.
 - sensor:
@@ -24,7 +21,7 @@
         {%- elif s == 'End' -%}finished
         {%- else -%}idle{%- endif -%}
 
-    # Pill text (state), colour, icon and the Overview row text.
+    # Pill text (state), color, icon and the Overview row text.
     - unique_id: 355043bd-c2f2-44fc-860d-632b92fecf64
       name: "Washing Machine: Status"
       default_entity_id: sensor.washing_machine_status

@@ -3,7 +3,7 @@ policies:
   - type: commit
     spec:
       header:
-        length: 120
+        length: 100
         imperative: true
         case: lower
         invalidLastCharacters: .
