@@ -1,0 +1,689 @@
+---
+# Dashboard config for the Origami dashboard, validated by scripts/dashboard/schema/
+dashboard:
+  title: Home
+  attention_path: /lovelace/attention
+  empty: All quiet
+  source_url: https://github.com/muhlba91/homelab-home-assistant-configuration
+
+weather: weather.home
+
+thresholds:
+  # a battery, and a maint item of kind pct (the printer toner and drum), below this percent is listed as low
+  battery_low_percent: 15
+  grace_minutes: 15
+  maintenance_due_hours: 24
+  safety_silent_hours: 48
+  # the printer drum and the vacuum battery on the room pages are shown as low below this percent; it does not affect the attention list
+  device_low_percent: 20
+  # indoor comfort dots: below cold or above warm degrees, below dry or above humid percent
+  comfort:
+    cold_c: 18
+    warm_c: 26
+    dry_pct: 30
+    humid_pct: 65
+  list_cap: 20
+  list_interval_minutes: 10
+
+# What the Tech Hub lists of unavailable devices skip. The safety sensors of `registry.safety` are always skipped
+# (the alert registry reports them as "no report").
+ignore:
+  entities:
+    - sensor.energy_meter_tqi
+    - sensor.energy_meter_tqo
+  platforms:
+    - mobile_app
+  # entity IDs matching one of these expressions from the start
+  patterns:
+    # the ESPHome multisensor, about 84 entities
+    - '^[a-z_]+\.(ld2410|scd40|bme280|ltr_303|sht3x|esp32_s3|led_gpio|ekmb|assistant_|api_connection|multisensor_esp32)'
+    - '^[a-z_]+\.[a-z_]*humidifier'
+    - '^light\.utility_room_flood_detector_basic$'
+    - '^sensor\.800_series_long_range_usb_controller_basic$'
+  # orphaned registry leftovers: skipped only while their state is restored
+  restored_patterns:
+    - '^sensor\.ass[0-9]_smoke_alarm_sensor_status$'
+    - '^binary_sensor\.[a-z_]+_smoke_sensor_idle$'
+    - '^button\.ass[0-9]_idle_smoke_alarm_sensor_status$'
+  # integrations that are unavailable at night
+  night_platforms:
+    - fronius
+
+# Alert registry: every entity map the alert rules read (registry.js). Room names are display names.
+# The generator adds bat_rooms (from rooms[].batteries), the four faults of every plug (from rooms[].plugs),
+# maint (from the printer and vacuum devices) and washer (from the washer device).
+registry:
+  presence: switch.presence_simulation
+  frontdoor_room: Hallways
+  tabs:
+    attention: Attention
+    tech: Tech Hub
+  kinds:
+    smoke: Smoke detector
+    leak: Leak sensor
+  pill:
+    # smoke, leak and doors are the groups the generator writes from safety and doors
+    alarm: alarm_control_panel.ring_control_panel
+    lock: lock.entrance_door_lock
+    smoke: group.safety_smoke_detectors
+    leak: group.safety_water_leak_sensors
+    doors: group.safety_doors_and_windows
+    sun: sun.sun
+  # zwave: the node on the Z-Wave card of the Tech Hub, in this order
+  safety:
+    - name: Office smoke detector
+      room: Office
+      kind: Smoke detector
+      last: sensor.ass1_last_seen
+      entity: binary_sensor.ass1_smoke_detected
+      zwave:
+        name: Office smoke
+        status: sensor.ass1_node_status
+    - name: Bedroom smoke detector
+      room: Bedroom
+      kind: Smoke detector
+      last: sensor.ass2_last_seen
+      entity: binary_sensor.ass2_smoke_detected
+      zwave:
+        name: Bedroom smoke
+        status: sensor.node_42_node_status
+    - name: Living Room smoke detector
+      room: Living Room
+      kind: Smoke detector
+      last: sensor.ass3_last_seen
+      entity: binary_sensor.ass3_smoke_detected
+      zwave:
+        name: Living Room smoke
+        status: sensor.ass3_node_status
+    - name: Entrance smoke detector
+      room: Hallways
+      kind: Smoke detector
+      last: sensor.ass4_last_seen
+      entity: binary_sensor.ass4_smoke_detected
+      zwave:
+        name: Entrance smoke
+        status: sensor.ass4_node_status
+    - name: Utility Room smoke detector
+      room: Utility
+      kind: Smoke detector
+      last: sensor.ass5_last_seen
+      entity: binary_sensor.ass5_smoke_detected
+      zwave:
+        name: Utility smoke
+        status: sensor.ass5_node_status
+    - name: Tea Room smoke detector
+      room: Tea Room
+      kind: Smoke detector
+      last: sensor.ass6_last_seen
+      entity: binary_sensor.ass6_smoke_detected
+      zwave:
+        name: Tea Room smoke
+        status: sensor.ass6_node_status
+    - name: Hallway smoke detector
+      room: Hallways
+      kind: Smoke detector
+      last: sensor.ass7_last_seen
+      entity: binary_sensor.ass7_smoke_detected
+      zwave:
+        name: Hallway smoke
+        status: sensor.ass7_node_status
+    - name: Kitchen sink leak sensor
+      room: Living Room
+      kind: Leak sensor
+      last: sensor.kitchen_sink_flood_detector_last_seen
+      entity: binary_sensor.ffs1_water_alarm_water_leak_detected
+      zwave:
+        name: Kitchen flood
+        status: sensor.ffs1_node_status
+    - name: Utility Room leak sensor
+      room: Utility
+      kind: Leak sensor
+      last: sensor.utility_room_flood_detector_last_seen
+      entity: binary_sensor.ffs2_water_leak_detected
+      zwave:
+        name: Utility flood
+        status: sensor.ffs2_node_status
+  doors:
+    binary_sensor.ring_rcs1:
+      name: Front door
+      rooms:
+        - Hallways
+    binary_sensor.ring_rcs2:
+      name: Storage window
+      rooms:
+        - Utility
+    binary_sensor.ring_rcs3:
+      name: Garden door
+      rooms:
+        - Living Room
+        - Garden
+  motion:
+    binary_sensor.living_room_ring_motion_sensor: Living Room
+    binary_sensor.fms1_home_security_motion_detection: Bathrooms
+    binary_sensor.ring_rms1: Hallways
+    binary_sensor.fms2_home_security_motion_detection: Hallways
+    binary_sensor.fms3_home_security_motion_detection: Utility
+  ups:
+    data: sensor.tech_hub_ups_status_data
+    charge: sensor.tech_hub_ups_battery_charge
+    setpoint: sensor.tech_hub_low_battery_setpoint
+    runtime: sensor.tech_hub_battery_runtime
+    status: sensor.tech_hub_ups_status
+  bat_names:
+    binary_sensor.ecowitt_batt1: South weather station
+    binary_sensor.ecowitt_batt2: North weather station
+  bat_skip:
+    skip:
+      - ^sensor\.tech_hub_ups_battery_charge$
+    skip_platforms:
+      - mobile_app
+  faults:
+    - room: Bathrooms
+      title: 'Bathroom light module: overheating'
+      entity: binary_sensor.fds2_heat_alarm_overheat_detected
+    - room: Bathrooms
+      title: 'Bathroom light module: over-current'
+      entity: binary_sensor.fds2_power_management_over_current_detected
+    - room: Bathrooms
+      title: 'Toilet light module: overheating'
+      entity: binary_sensor.fs1_heat_alarm_overheat_detected
+    - room: Bathrooms
+      title: 'Toilet light module: over-current'
+      entity: binary_sensor.fs1_power_management_over_current_detected
+    - room: Tea Room
+      title: 'Light module: overheating'
+      entity: binary_sensor.fs5_heat_alarm_overheat_detected
+    - room: Tea Room
+      title: 'Light module: over-current'
+      entity: binary_sensor.fs5_power_management_over_current_detected
+  inverter:
+    room: Energy
+    status: sensor.pv_inverter_status_code_fronius_inverter
+    err: sensor.pv_inverter_error_code_fronius_inverter
+weather_details:
+  today_low: sensor.weather_today_low
+  today_high: sensor.weather_today_high
+  updated: sensor.weather_updated
+  stale: binary_sensor.weather_data_stale
+outdoor:
+  - name: South
+    temperature: sensor.ecowitt_temp1
+    humidity: sensor.ecowitt_humidity1
+    color: light-blue
+  - name: North
+    temperature: sensor.ecowitt_temp2
+    humidity: sensor.ecowitt_humidity2
+    color: green
+house:
+  ac_status: sensor.house_ac_status
+  grid_import_power: sensor.energy_meter_p
+  grid_export_power: sensor.energy_meter_po
+  outside_temperature: sensor.ecowitt_temp1
+  safety: binary_sensor.house_safety_status
+  safety_unique_id: 7cdb286b-e59f-4b23-9d4c-a2021288fae3
+
+energy:
+  solar_power: sensor.pv_power_photovoltaics_fronius_power_flow
+  own_use_power: sensor.solar_own_use_power
+  produced_today: sensor.solar_produced_today
+  own_use_today: sensor.solar_own_use_today
+  exported_today: sensor.grid_exported_today
+  imported_today: sensor.grid_imported_today
+  # plugs with energy: true come first
+  devices:
+    - name: Tech Hub
+      entity: sensor.tech_hub_real_power
+      icon: mdi:server-network
+      color: indigo
+
+tech:
+  power: sensor.tech_hub_real_power
+  ups_load: sensor.tech_hub_ups_load
+  adguard:
+    protection: switch.tech_hub_adguard_protection
+    filtering: switch.tech_hub_adguard_filtering
+    queries: sensor.tech_hub_adguard_dns_queries
+    blocked: sensor.tech_hub_adguard_dns_queries_blocked
+    ratio: sensor.tech_hub_adguard_dns_queries_blocked_ratio
+    speed: sensor.tech_hub_adguard_average_processing_speed
+  backup:
+    state: sensor.backup_backup_manager_state
+    last: sensor.backup_last_successful_automatic_backup
+    next: sensor.backup_next_scheduled_automatic_backup
+    attempted: sensor.backup_last_attempted_automatic_backup
+    size: sensor.backup_last_successful_automatic_backup_size
+    automation: automation.system_backup_and_restore
+  backup_max_hours: 48
+  entry_bad:
+    - setup_retry
+    - setup_error
+    - migration_error
+    - failed_unload
+  entry_names:
+    androidtv_remote: Android TV Remote
+    shelly: Shelly
+    zwave_js: Z-Wave
+    esphome: ESPHome
+    mqtt: MQTT
+    nut: UPS (NUT)
+    adguard: AdGuard Home
+  row_cap: 8
+
+# Each room's safety sensor binary_sensor.<id>_safety_status is generated, with a Safety row at the end of the status:
+# on for its smoke and leak rows (and armed_motion while armed away), the summary names the first alarm, then open
+# contacts; a row's alert replaces the default text. A plug's power and fault sensors are named after its switch.
+rooms:
+  - id: living_room
+    name: Living Room
+    icon: mdi:sofa-outline
+    color: amber
+    climate:
+      temperature: sensor.living_room_living_room_temperature_humidity_temperature
+      humidity: sensor.living_room_living_room_temperature_humidity_humidity
+    safety_unique_id: 2cff670b-7153-4bfe-94b7-70fec563ff31
+    batteries:
+      - sensor.ass3_battery
+      - sensor.living_room_living_room_temperature_humidity_battery
+      - sensor.living_room_ring_motion_sensor_battery
+      - sensor.ffs1_battery_level
+      - sensor.tea_room_roborock_battery
+    lights:
+      - name: Living Room
+        entity: switch.fds1_1
+      - name: Kitchen
+        entity: switch.fs12_1
+      - name: Hallway
+        entity: switch.fds1_2
+      - name: Hallway Upstairs
+        entity: switch.fs4_1
+    shutters:
+      - name: Kitchen
+        entity: cover.living_room_kitchen
+      - name: Garden Door
+        entity: cover.garden_door
+      - name: TV
+        entity: cover.living_room_tv
+    plugs:
+      - name: Media
+        entity: switch.living_room_plug_media
+        energy: true
+        toggle: false
+        icon: mdi:speaker
+        color: purple
+      - name: Tech
+        entity: switch.living_room_plug_tech
+        energy: true
+        toggle: false
+        icon: mdi:lan
+        color: blue
+    ac:
+      entity: climate.living_room_air_conditioner
+      inside: sensor.living_room_air_conditioner_inside_temperature
+    devices:
+      - kind: media
+        name: Media System
+        entity: switch.living_room_media_system
+        icon: mdi:television-play
+        color: purple
+        receiver: media_player.denon_avr_x1500h
+        off_script: script.living_room_media_system_power_off
+      - kind: vacuum
+        name: Roborock
+        entity: vacuum.tea_room_roborock
+        icon: mdi:robot-vacuum
+        color: teal
+        battery: sensor.tea_room_roborock_battery
+        # text on the room page, alert in the attention list
+        consumables:
+          - entity: sensor.tea_room_roborock_strainer_time_left
+            text: clean strainer
+            alert: Roborock strainer needs cleaning
+          - entity: sensor.tea_room_roborock_main_brush_time_left
+            text: replace main brush
+            alert: Roborock main brush is worn
+          - entity: sensor.tea_room_roborock_side_brush_time_left
+            text: replace side brush
+            alert: Roborock side brush is worn
+          - entity: sensor.tea_room_roborock_filter_time_left
+            text: replace filter
+            alert: Roborock filter is worn
+          - entity: sensor.tea_room_roborock_sensor_time_left
+            text: clean sensors
+            alert: Roborock sensors need cleaning
+        maint:
+          - kind: flag
+            name: Fill the water tank
+            icon: mdi:water-alert-outline
+            entity: binary_sensor.tea_room_roborock_water_shortage
+            text: Roborock water tank is empty
+            value: Empty
+          - kind: flag
+            name: Empty the dirty water
+            icon: mdi:water-alert-outline
+            entity: binary_sensor.tea_room_roborock_dock_dirty_water_box
+            text: Roborock dirty water tank is full
+            value: Full
+          - kind: flag
+            name: Refill the clean water
+            icon: mdi:water-alert-outline
+            entity: binary_sensor.tea_room_roborock_dock_clean_water_box
+            text: Roborock clean water tank is empty
+            value: Empty
+          - kind: bad
+            ok:
+              - none
+            name: Error
+            entity: sensor.tea_room_roborock_vacuum_error
+            text: Roborock has an error
+          - kind: bad
+            ok:
+              - ok
+            name: Dock error
+            entity: sensor.tea_room_roborock_dock_error
+            text: Roborock dock has an error
+    status:
+      - kind: smoke
+        name: Smoke detector
+        entity: binary_sensor.ass3_smoke_detected
+      - kind: leak
+        name: Kitchen leak
+        entity: binary_sensor.ffs1_water_alarm_water_leak_detected
+        alert: Water leak (kitchen)
+      - kind: contact
+        name: Garden door
+        entity: binary_sensor.ring_rcs3
+  - id: office
+    name: Office
+    icon: mdi:desk
+    color: deep-orange
+    climate:
+      temperature: sensor.office_office_temperature_humidity_temperature
+      humidity: sensor.office_office_temperature_humidity_humidity
+    safety_unique_id: 5d0e9f0a-3a41-4f7e-9d0b-0f6c1f5e2a11
+    batteries:
+      - sensor.ass1_battery
+      - sensor.office_office_temperature_humidity_battery
+    lights:
+      - name: Light
+        entity: switch.fs7_1
+    shutters:
+      - name: Shutter
+        entity: cover.office
+    ac:
+      entity: climate.office_air_conditioner
+      inside: sensor.office_air_conditioner_inside_temperature
+    plugs:
+      - name: Tech
+        entity: switch.office_plug_tech
+        energy: true
+        toggle: false
+        icon: mdi:lan
+        color: blue
+      - name: Desk Daniel
+        entity: switch.office_plug_desk_daniel
+        energy: true
+        toggle: true
+        icon: mdi:monitor
+        color: teal
+      - name: Desk Kasia
+        entity: switch.office_plug_desk_kasia
+        energy: true
+        toggle: true
+        icon: mdi:monitor-shimmer
+        color: purple
+    devices:
+      - kind: printer
+        name: Printer
+        status: sensor.dcp_l2620dw_status
+        status_alt: sensor.office_dcp_l2620dw_printer_status
+        toner: sensor.dcp_l2620dw_black_toner_remaining
+        drum: sensor.dcp_l2620dw_drum_remaining_lifetime
+        prefix: binary_sensor.office_dcp_l2620dw_
+        icon: mdi:printer-outline
+        color: indigo
+        bins:
+          - suffix: paper_jam
+            text: paper jam
+          - suffix: no_paper
+            text: no paper
+          - suffix: door_open
+            text: cover open
+          - suffix: no_toner
+            text: toner empty
+          - suffix: low_toner
+            text: toner low
+        # its flag rows count for the band headline
+        headline: true
+        maint:
+          - kind: pct
+            name: Black toner
+            title: 'Printer: toner low'
+            entity: sensor.dcp_l2620dw_black_toner_remaining
+            text: Printer toner is low
+          - kind: pct
+            name: Drum unit
+            title: 'Printer: drum worn'
+            entity: sensor.dcp_l2620dw_drum_remaining_lifetime
+            text: Printer drum is worn
+          - kind: flag
+            name: Toner low
+            entity: binary_sensor.office_dcp_l2620dw_low_toner
+            text: Printer toner is low
+            value: Low
+          - kind: flag
+            name: Toner empty
+            entity: binary_sensor.office_dcp_l2620dw_no_toner
+            text: Printer toner is empty
+            value: Empty
+          - kind: flag
+            name: No paper
+            entity: binary_sensor.office_dcp_l2620dw_no_paper
+            text: Printer is out of paper
+            value: Empty
+          - kind: flag
+            name: Paper jam
+            entity: binary_sensor.office_dcp_l2620dw_paper_jam
+            text: Printer has a paper jam
+            value: Jam
+          - kind: flag
+            name: Cover open
+            entity: binary_sensor.office_dcp_l2620dw_door_open
+            text: Printer cover is open
+            value: Open
+    status:
+      - kind: smoke
+        name: Smoke detector
+        entity: binary_sensor.ass1_smoke_detected
+  - id: tea_room
+    name: Tea Room
+    icon: mdi:tea-outline
+    color: green
+    climate:
+      temperature: sensor.tea_room_tea_room_temperature_humidity_temperature
+      humidity: sensor.tea_room_tea_room_temperature_humidity_humidity
+    safety_unique_id: b2a6c0e4-8f1d-4c5a-9e2b-6d7f3a1c9e22
+    batteries:
+      - sensor.ass6_battery
+      - sensor.tea_room_tea_room_temperature_humidity_battery
+    lights:
+      - name: Light
+        entity: switch.fs5_1
+    shutters:
+      - name: Shutter
+        entity: cover.tea_room
+    status:
+      - kind: smoke
+        name: Smoke detector
+        entity: binary_sensor.ass6_smoke_detected
+  - id: bedroom
+    name: Bedroom
+    icon: mdi:bed-king-outline
+    color: purple
+    climate:
+      temperature: sensor.bedroom_bedroom_temperature_humidity_temperature
+      humidity: sensor.bedroom_bedroom_temperature_humidity_humidity
+    safety_unique_id: e7c3d91b-2b6a-4f0e-8a5c-3f9d1e6b7c33
+    batteries:
+      - sensor.ass2_battery
+      - sensor.bedroom_bedroom_temperature_humidity_battery
+    lights:
+      - name: Light
+        entity: switch.fs6_1
+    shutters:
+      - name: Shutter
+        entity: cover.bedroom
+    ac:
+      entity: climate.bedroom_air_conditioner
+      inside: sensor.bedroom_air_conditioner_inside_temperature
+    status:
+      - kind: smoke
+        name: Smoke detector
+        entity: binary_sensor.ass2_smoke_detected
+  - id: bathrooms
+    name: Bathrooms
+    icon: mdi:shower-head
+    color: teal
+    safety_unique_id: 3f7a1d2e-9b4c-4e8f-a6d1-5c2b8e9f0a66
+    armed_motion:
+      - binary_sensor.fms1_home_security_motion_detection
+    batteries:
+      - sensor.fms1_battery_level
+    lights:
+      - name: Bathroom
+        entity: switch.fds2_2
+      - name: Mirror
+        entity: switch.fds2_1
+      - name: Toilet
+        entity: switch.fs1_1
+        hint: Auto
+    shutters:
+      - name: Bathroom
+        entity: cover.bathroom
+  - id: hallways
+    name: Hallways
+    icon: mdi:stairs
+    color: brown
+    safety_unique_id: 9a4f2c6e-7d3b-4e1a-b8c5-2e6f0d9a1b44
+    batteries:
+      - sensor.ass4_battery
+      - sensor.ass7_battery
+      - sensor.ring_rcs1_front_door_battery
+      - sensor.ring_rms1_entrance_room_battery
+      - sensor.fms2_battery_level
+      - sensor.ring_keypad_battery
+      - sensor.entrance_room_entrance_door_lock_battery
+    lights:
+      - name: Entrance
+        entity: switch.fs2_1
+      - name: Hallway Upstairs
+        entity: switch.fs4_1
+      - name: Hallway
+        entity: switch.fds1_2
+    devices:
+      - kind: toggle
+        name: Presence simulation
+        entity: switch.presence_simulation
+        icon: mdi:account-clock
+        color: purple
+        confirm_on: Enable presence simulation? Lights will switch on and off while you are away.
+    status:
+      - kind: lock
+        name: Front door
+        entity: lock.entrance_door_lock
+      - kind: contact
+        name: Front door contact
+        entity: binary_sensor.ring_rcs1
+      - kind: smoke
+        name: Smoke entrance
+        entity: binary_sensor.ass4_smoke_detected
+        alert: Smoke detected (entrance)
+      - kind: smoke
+        name: Smoke hallway
+        entity: binary_sensor.ass7_smoke_detected
+        alert: Smoke detected (hallway)
+  - id: garden
+    name: Garden
+    icon: mdi:flower-outline
+    color: lime
+    outdoor: true
+    climate:
+      temperature: sensor.ecowitt_temp1
+      humidity: sensor.ecowitt_humidity1
+    safety_unique_id: 9a404b8c-f781-437e-bffd-3ed55b658200
+    batteries:
+      - sensor.ring_rcs3_garden_door_battery
+      - binary_sensor.ecowitt_batt1
+      - binary_sensor.ecowitt_batt2
+    lights:
+      - name: Pergola
+        entity: switch.fds4_2
+    shutters:
+      - name: Garden Door
+        entity: cover.garden_door
+    status:
+      - kind: contact
+        name: Garden door
+        entity: binary_sensor.ring_rcs3
+  - id: utility
+    name: Utility
+    icon: mdi:washing-machine
+    color: blue
+    safety_unique_id: c1e8b5d2-6f4a-4b9e-a3d7-8e2c5f0b1d55
+    batteries:
+      - sensor.fms3_battery_level
+      - sensor.ring_rcs2_front_window_battery
+      - sensor.ffs2_battery_level
+      - sensor.ass5_battery
+    lights:
+      - name: Utility Room
+        entity: switch.fs10_1
+      - name: Storage Room
+        entity: switch.fs3_1
+    shutters:
+      - name: Storage Room
+        entity: cover.storage_room
+        named: true
+    attn:
+      - entity: sensor.lg_washer_status
+        rules:
+          - states:
+              - End
+            text: Washer done
+            tone: warn
+          - states:
+              - Error
+            text: Washer error
+            tone: bad
+          - states:
+              - Washing
+              - Rinsing
+              - Spinning
+              - Drying
+              - Cool down
+            text: Washer running
+            tone: info
+    devices:
+      - kind: washer
+        name: Washing machine
+        entity: sensor.washing_machine_status
+        active: binary_sensor.washing_machine_active
+        end: sensor.washing_machine_end_time
+        temperature: sensor.lg_washer_temperature
+        spin: sensor.lg_washer_spin
+        course: sensor.lg_washer_course
+        pre_wash: binary_sensor.lg_washer_pre_wash
+        intensive: binary_sensor.lg_washer_intensive_wash
+        error: binary_sensor.lg_washer_error
+        message: sensor.lg_washer_error_message
+        icon: mdi:washing-machine
+        color: teal
+    status:
+      - kind: leak
+        name: Water leak
+        entity: binary_sensor.ffs2_water_leak_detected
+      - kind: smoke
+        name: Smoke
+        entity: binary_sensor.ass5_smoke_detected
+      - kind: contact
+        name: Storage window
+        entity: binary_sensor.ring_rcs2

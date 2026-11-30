@@ -1,0 +1,66 @@
+{
+  "alarm_title": "Alarm triggered",
+  "alarm_sub": "Alarm",
+  "smoke_title": "Smoke",
+  "leak_title": "Water leak",
+  "motion_title": "Motion while away",
+  "motion_sub": "Alarm armed away",
+  "ups_low": "UPS battery low",
+  "ups_ob": "UPS on battery",
+  "ups_runtime": " min runtime",
+  "noreport_suffix": ": no report",
+  "noreport_for": "No report for ",
+  "noreport_offline": "No report · offline",
+  "offline": "offline",
+  "noreport_val": "No report",
+  "noreport_strip": [
+    [
+      " detector",
+      ""
+    ],
+    [
+      " leak sensor",
+      " leak"
+    ]
+  ],
+  "phone_strip": [
+    [
+      "Smoke detector",
+      "smoke"
+    ],
+    [
+      "Leak sensor",
+      "leak"
+    ]
+  ],
+  "door_open_suffix": " open",
+  "door_open_pre": "Open for ",
+  "frontdoor_title": "Front door unlocked",
+  "frontdoor_pre": "Unlocked since ",
+  "battery_one": "Battery low",
+  "battery_many": " batteries low",
+  "battery_more": " · +",
+  "low": "Low",
+  "fault_sub": "Fault",
+  "maint_sub": "Maintenance",
+  "due_now": "Due now",
+  "left_suffix": " left",
+  "washer_title": "Washing machine",
+  "washer_error": "error",
+  "washer_running": "Running",
+  "presence_title": "Presence simulation on",
+  "presence_sub": "Tap to switch off",
+  "inverter_title": "Inverter fault",
+  "inverter_error": "Error ",
+  "unknown": "unknown",
+  "registry_title": "Status check incomplete",
+  "rule_one": " rule",
+  "rule_many": " rules",
+  "registry_tail": " failed, see console",
+  "unavailable": "Status unavailable",
+  "hazards": "hazards",
+  "ago": "ago",
+  "in": "in",
+  "and": "and",
+  "more": "more"
+}

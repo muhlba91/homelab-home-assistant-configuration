@@ -1,0 +1,438 @@
+---
+# Base theme, forked from hazymorning/origami, tag V3.0 (https://github.com/hazymorning/origami), file themes/origami.yaml.
+# Upstream copyright holder: hazymorning. License: AGPL-3.0 (see LICENSE.md and NOTICE). Copied on 2026-11-29.
+# Changes: file is wrapped under a top-level themes: key; the upstream header comment is kept below this header; the lab theme lab_origami_warm is removed.
+# Upstream is not tracked: this is a one-time fork, only Home Assistant frontend changes matter.
+# Origami theme. Sizes, corners and motion come first, then Home Assistant's surfaces and other cards, and the colors of light and dark mode at the end.
+themes:
+  Origami:
+
+    # Space
+    ha-space-1: '4px'
+    ha-space-2: '8px'
+    ha-space-3: '12px'
+    ha-space-4: '16px'
+    ha-space-5: '20px'
+    view-bleed: 'var(--ha-space-6, 24px)'
+
+    # Corners. A shape's radius is 35 % of its height, and a shape inside another one takes the outer radius less the space between them.
+    ha-card-border-radius: '22px'
+    radius-ratio: '0.35'
+    radius-inner: 'calc(var(--tile-size) * var(--radius-ratio))'
+    radius-control: 'calc(var(--control-height-icon) * var(--radius-ratio))'
+    radius-small: 'calc(var(--control-height-mini) * var(--radius-ratio))'
+    radius-circle: 'var(--ha-border-radius-circle, 50%)'
+
+    # Borders and shadows. The card background casts a shadow, and a gray fill never does. A card casts card-shadow on the page,
+    # a mini pop-up or a menu casts shadow-elevated, a pop-up at the bottom of the screen casts shadow-sheet, soft layers that rise
+    # from its top edge and follow its corners, and a control on a gray fill, such as a tile or a tray, casts chip-shadow. Each
+    # shadow starts with shadow-edge, and the module reference explains the rule under Depth.
+    border-width: '0'
+    border-color: 'color-mix(in srgb, var(--primary-text-color) var(--border-contrast), transparent)'
+    card-ring: 'inset 0 0 0 var(--border-width) var(--border-color)'
+    card-elevation: 'var(--card-shadow), var(--card-ring)'
+
+    # Fills. They mix from fill-base, so they stay warm, and fill-contrast sets their strength in each mode.
+    toggle-on: 'color-mix(in srgb, var(--primary-text-color) 85%, var(--ha-card-background))'
+    fill-subtle: 'color-mix(in srgb, var(--fill-base) var(--fill-contrast), transparent)'
+    fill-strong: 'color-mix(in srgb, var(--fill-base) 12%, transparent)'
+    fill-loud: 'color-mix(in srgb, var(--fill-base) 30%, transparent)'
+    fill-active: 'var(--toggle-on)'
+    accent-color-background: 'color-mix(in srgb, var(--ok-color) var(--tint-strength), var(--ha-card-background))'
+
+    # A tile is a gray fill, so its icon, its keys and its switch have tile-chip-background and the chip shadow, as the keys in a gray
+    # tray on a card do. Each mode below sets tile-chip-background.
+    tile-background: 'var(--fill-subtle)'
+    tile-chip-shadow: 'var(--chip-shadow)'
+
+    # Opacity
+    opacity-disabled: '.3'
+    opacity-quiet: '.45'
+    opacity-muted: '.6'
+    opacity-strong: '.8'
+
+    # Sizes
+    control-height-mini: 'var(--ha-space-8, 32px)'
+    control-height-icon: 'var(--ha-space-10, 40px)'
+    control-height-row: 'var(--ha-space-11, 44px)'
+    control-height-list: 'var(--ha-space-12, 48px)'
+    control-height-sm: 'var(--ha-space-13, 52px)'
+    control-height: 'var(--ha-space-14, 56px)'
+    control-height-lg: 'var(--ha-space-16, 64px)'
+    tile-size: 'var(--ha-space-12, 48px)'
+    tile-size-lg: 'var(--ha-space-20, 80px)'
+    dot-size: '12px'
+    icon-size-2xs: '14px'
+    icon-size-xs: '18px'
+    icon-size-s: 'var(--ha-space-5, 20px)'
+    icon-size-m: 'var(--ha-space-6, 24px)'
+    icon-size-l: 'var(--ha-space-7, 28px)'
+    ha-font-size-xl: '22px'
+    ha-font-size-l: '18px'
+    ha-font-size-m: '16px'
+    ha-font-size-s: '14px'
+    ha-font-size-xs: '14px'
+
+    # Type
+    primary-font-family: "'Montserrat', sans-serif"
+    ha-font-family-body: 'var(--primary-font-family)'
+    ha-font-family-code: 'var(--primary-font-family)'
+    mdc-typography-font-family: 'var(--primary-font-family)'
+    ha-font-weight-normal: '500'
+    ha-font-weight-medium: '500'
+    ha-font-weight-bold: '700'
+    ha-line-height-condensed: '1.1'
+    ha-line-height-normal: '1.3'
+    ha-line-height-expanded: '1.6'
+
+    # Motion
+    duration-fast: 'var(--ha-animation-duration-fast, 150ms)'
+    duration-normal: 'var(--ha-animation-duration-normal, 250ms)'
+    duration-slow: 'var(--ha-animation-duration-slow, 350ms)'
+    ease-standard: 'cubic-bezier(.22, 1, .36, 1)'
+    transition-interactive: 'background-color var(--duration-normal) ease, color var(--duration-normal) ease, box-shadow var(--duration-normal) ease'
+    press-scale: '0.96'
+
+    # Blur
+    blur-soft: 'blur(12px)'
+    blur-strong: 'blur(18px)'
+
+    # Tracks
+    track-height: '10px'
+    track-color: 'var(--fill-strong)'
+
+    # Scroller
+    scroller-bleed: 'var(--view-bleed)'
+    scroller-padding: 'var(--scroller-bleed) var(--scroller-bleed) var(--ha-space-10, 40px)'
+
+    # Layout. In a sections view, cards and sections stand 12 px apart, as in stacks and grids. The sections view also puts its gap
+    # above the first section and below the last one, so the page's own padding is 4 px, 16 px in all. row-gap stays 0, because
+    # Bubble Card adds it to the height of a large card, such as a media card that spans 2.2 rows.
+    row-gap: '0px'
+    column-gap: 'var(--ha-space-6, 24px)'
+    header-height: 'var(--ha-space-15, 60px)'
+    view-container-padding-top: 'var(--ha-space-1)'
+    view-container-padding-bottom: 'var(--ha-space-1)'
+    ha-view-sections-column-gap: 'var(--column-gap)'
+    ha-view-sections-narrow-column-gap: 'var(--column-gap)'
+    ha-view-sections-row-gap: 'var(--ha-space-3)'
+    ha-section-grid-row-gap: 'var(--ha-space-3)'
+    grid-card-gap: 'var(--ha-space-3)'
+    horizontal-stack-card-gap: 'var(--ha-space-3)'
+    vertical-stack-card-gap: 'var(--ha-space-3)'
+    masonry-view-card-margin: '0px'
+
+    # Cards
+    card-background-color: 'var(--ha-card-background)'
+    ha-card-border-width: '0px'
+    ha-card-border-color: 'var(--border-color)'
+    ha-card-box-shadow: 'var(--card-elevation)'
+    ha-badge-border-radius: 'calc(var(--ha-badge-size, 36px) * var(--radius-ratio))'
+    card-item-background: 'var(--fill-subtle)'
+    ha-color-form-background: 'var(--fill-subtle)'
+    outline-color: 'var(--border-color)'
+    divider-color: 'var(--background-color)'
+
+    # Text and background
+    primary-background-color: 'var(--background-color)'
+    clear-background-color: 'var(--background-color)'
+    lovelace-background: 'linear-gradient(180deg, var(--app-header-background-color) var(--safe-area-inset-top, 0px), var(--primary-background-color) 60%) fixed'
+    text-color-active: 'var(--ha-card-background)'
+    text-primary-color: 'var(--text-color-active)'
+    ha-color-text-secondary: 'var(--secondary-text-color)'
+    disabled-color: 'var(--disabled-text-color)'
+
+    # Header
+    app-header-background-color: 'var(--dashboard-background)'
+    app-header-backdrop-filter: 'var(--blur-soft)'
+    app-header-text-color: 'var(--primary-text-color)'
+    app-header-edit-text-color: 'var(--primary-text-color)'
+    app-header-selection-bar-color: 'var(--accent-color)'
+    app-theme-color: 'var(--dashboard-background)'
+    ha-tab-active-text-color: 'var(--accent-color)'
+
+    # Sidebar
+    sidebar-background-color: 'var(--card-item-background)'
+    sidebar-icon-color: 'var(--primary-text-color)'
+    sidebar-selected-icon-color: 'var(--accent-color)'
+
+    # State colors. Home Assistant picks each device's color, such as amber for lights. These lines change some of its picks,
+    # such as green for switches. A line such as state-fan-active-color changes the color of a domain.
+    state-icon-color: 'var(--primary-text-color)'
+    state-active-color: 'var(--green-color)'
+    state-switch-active-color: 'var(--state-active-color)'
+    state-binary_sensor-active-color: 'var(--state-active-color)'
+    state-binary_sensor-window-on-color: 'var(--cyan-color)'
+    state-binary_sensor-door-on-color: 'var(--cyan-color)'
+    state-media_player-paused-color: 'var(--secondary-text-color)'
+    state-cover-closed-color: 'var(--accent-color)'
+    state-person-not_home-color: 'var(--secondary-text-color)'
+    state-alarm_control_panel-disarmed-color: 'var(--accent-color)'
+
+    # Status colors, and the tint behind a colored icon, which mixes the icon's color into the card background
+    success-color: 'var(--green-color)'
+    warning-color: 'var(--orange-color)'
+    error-color: 'var(--red-color)'
+    tint: 'color-mix(in srgb, currentColor var(--tint-strength), var(--ha-card-background))'
+
+    # Short names for state colors, which some cards use
+    lamp-color: 'var(--state-light-active-color)'
+    heat-color: 'var(--state-climate-heat-color)'
+    water-color: 'var(--state-climate-cool-color)'
+    media-color: 'var(--state-media_player-active-color)'
+    ok-color: 'var(--success-color)'
+
+    # Controls
+    control-switch-on-color: 'var(--toggle-on)'
+    control-switch-off-color: 'var(--grey-color)'
+    wa-color-on-normal: 'var(--primary-text-color)'
+    ha-ripple-color: 'var(--card-item-background)'
+    ha-ripple-hover-color: 'var(--accent-color-background)'
+    ha-ripple-pressed-color: 'var(--accent-color-background)'
+    ha-ripple-hover-opacity: '0.1'
+    ha-ripple-pressed-opacity: '0.2'
+
+    # Inputs
+    input-ink-color: 'var(--primary-text-color)'
+    input-label-ink-color: 'var(--primary-text-color)'
+    input-fill-color: 'var(--fill-subtle)'
+    input-idle-line-color: 'var(--background-color)'
+    input-hover-line-color: 'var(--primary-color)'
+    input-disabled-line-color: 'var(--fill-subtle)'
+    input-dropdown-icon-color: 'var(--secondary-text-color)'
+    input-disabled-fill-color: 'var(--background-color)'
+    input-disabled-ink-color: 'var(--disabled-text-color)'
+    mdc-text-field-label-ink-color: 'var(--secondary-text-color)'
+
+    # Material
+    mdc-theme-surface: 'var(--ha-card-background)'
+    mdc-theme-on-secondary: 'var(--text-color-active)'
+    ha-heading-card-title-font-weight: 'var(--ha-font-weight-bold)'
+
+    # Buttons
+    ha-color-fill-primary-quiet-resting: 'var(--ha-card-background)'
+    button-color-fill-normal-hover: 'color-mix(in srgb, var(--accent-color) 26%, var(--ha-card-background) 74%)'
+    button-color-fill-normal-active: 'color-mix(in srgb, var(--accent-color) 34%, var(--background-color) 66%)'
+    info-color: 'var(--accent-color)'
+
+    # Dialogs
+    ha-dialog-border-radius: 'var(--ha-card-border-radius)'
+    ha-dialog-surface-background: 'color-mix(in srgb, var(--ha-card-background) 92%, transparent)'
+    ha-dialog-surface-backdrop-filter: 'var(--blur-strong)'
+    dialog-backdrop-filter: 'var(--blur-strong)'
+    dialog-box-shadow: 'var(--shadow-elevated)'
+    backdrop-background-color: 'color-mix(in srgb, var(--dashboard-background) 60%, transparent)'
+
+    # Bubble Card draws its own surfaces, so each one is set here
+    bubble-main-background-color: 'var(--ha-card-background)'
+    bubble-secondary-background-color: 'var(--card-item-background)'
+    bubble-icon-background-color: 'var(--card-item-background)'
+    bubble-pop-up-main-background-color: 'var(--popup-background)'
+    bubble-backdrop-background-color: 'var(--backdrop-background-color)'
+    bubble-border-radius: 'var(--ha-card-border-radius)'
+    bubble-accent-color: 'var(--accent-color)'
+    bubble-light-color: 'color-mix(in srgb, var(--lamp-color) var(--fill-strength), var(--ha-card-background))'
+    bubble-line-background-color: 'var(--secondary-text-color)'
+    bubble-sub-button-light-background-color: 'var(--accent-color-background)'
+    bubble-select-list-background-color: 'var(--ha-card-background)'
+    bubble-select-main-background-color: 'var(--ha-card-background)'
+    bubble-select-list-width: '140px'
+
+    # The chosen option in a dropdown's menu has a quiet fill
+    bubble-select-list-item-accent-color: 'var(--fill-subtle)'
+
+    # Kept for cards and modules from 2.0, because HACS updates the theme before the modules and cards are copied again.
+    # Nothing in 3.0 reads them, and they can go in 4.0.
+    card-padding: 'var(--ha-space-3, 12px)'
+    control-padding-x: 'var(--ha-space-4, 16px)'
+    font-size-headline: 'var(--ha-font-size-3xl, 28px)'
+    font-size-compact: 'var(--ha-font-size-s)'
+    lamp-tint: 'color-mix(in srgb, var(--lamp-color) var(--tint-strength), var(--ha-card-background))'
+    scroller-mask: 'linear-gradient(to right, transparent 0px, black var(--scroller-bleed), black calc(100% - var(--ha-space-12, 48px)), transparent 100%)'
+
+    modes:
+
+      light:
+        border-contrast: '8%'
+
+        # Surfaces
+        background-color: '#F6F5F3'
+        dashboard-background: '#F6F4F1'
+        ha-card-background: '#FFFFFF'
+        popup-background: '#F0EEEA'
+        tile-chip-background: 'var(--ha-card-background)'
+
+        # Text and icons
+        primary-text-color: '#4F4C49'
+        secondary-text-color: 'color-mix(in srgb, var(--primary-text-color) 78%, transparent)'
+        fill-base: '#8A7A64'
+        fill-contrast: '7%'
+        icon-color: '#BDBBB8'
+        disabled-text-color: '#BDBBB8'
+
+        # Accent
+        primary-color: '#8DA399'
+        accent-color: '#8DA399'
+        dark-primary-color: '#4A5B63'
+        light-primary-color: '#BCC6CA'
+
+        # Home Assistant's named colors in Origami's tones. The state colors use them.
+        amber-color: '#E6C68A'
+        orange-color: '#B27C43'
+        deep-orange-color: '#AE6E55'
+        red-color: '#A75050'
+        pink-color: '#A3747C'
+        purple-color: '#8C7185'
+        deep-purple-color: '#766481'
+        indigo-color: '#606883'
+        blue-color: '#587397'
+        light-blue-color: '#668A9F'
+        cyan-color: '#668F90'
+        teal-color: '#527B71'
+        green-color: '#758671'
+        light-green-color: '#7E8C6F'
+        lime-color: '#828A60'
+        yellow-color: '#98894A'
+        brown-color: '#725F4F'
+        light-grey-color: '#BFBDBA'
+        grey-color: '#94928E'
+        dark-grey-color: '#605D5A'
+        blue-grey-color: '#77828A'
+        tint-strength: '14%'
+        fill-strength: '32%'
+
+        # Shadows fall straight down, in a dark tone of the background's warm hue
+        shadow-tint: '60, 50, 40'
+        shadow-edge: '0 0 0 0.5px rgba(var(--shadow-tint), 0.08)'
+        card-shadow: 'var(--shadow-edge), 0 1px 2px rgba(var(--shadow-tint), 0.05), 0 4px 10px -4px rgba(var(--shadow-tint), 0.1)'
+        chip-shadow: 'var(--shadow-edge), 0 1px 2px rgba(var(--shadow-tint), 0.06), 0 2px 6px -2px rgba(var(--shadow-tint), 0.1)'
+        card-shadow-color: 'rgba(var(--shadow-tint), 0.15)'
+        shadow-elevated: 'var(--shadow-edge), 0 2px 6px -2px rgba(var(--shadow-tint), 0.08), 0 16px 40px -12px rgba(var(--shadow-tint), 0.22)'
+        shadow-sheet: 'var(--shadow-edge), 0 -1px 3px rgba(var(--shadow-tint), 0.04), 0 -4px 12px rgba(var(--shadow-tint), 0.04), 0 -12px 32px rgba(var(--shadow-tint), 0.06)'
+        navbar-shadow: '0px -1px 2px rgba(var(--shadow-tint), 0.03), 0px -8px 24px -8px rgba(var(--shadow-tint), 0.1)'
+
+        # Header
+        app-header-edit-background-color: 'color-mix(in srgb, var(--popup-background) 90%, transparent)'
+
+        # Scrollbar
+        scrollbar-thumb-color: 'rgb(210, 210, 205)'
+
+        # Buttons and dialogs
+        ha-color-fill-primary-loud-hover: 'color-mix(in srgb, var(--accent-color) 90%, #344046 10%)'
+        ha-color-fill-primary-loud-active: 'color-mix(in srgb, var(--accent-color) 80%, #344046 20%)'
+        mdc-dialog-scrim-color: 'rgba(0, 0, 0, 0.45)'
+
+        # Colors as r, g, b, for those Home Assistant can't convert itself
+        rgb-secondary-text-color: '118, 115, 113'
+        rgb-card-background-color: '255, 255, 255'
+        rgb-error-color: '167, 80, 80'
+        rgb-warning-color: '178, 124, 67'
+        rgb-success-color: '117, 134, 113'
+        rgb-info-color: '141, 163, 153'
+
+        # Primary color scale
+        ha-color-primary-05: '#0A1610'
+        ha-color-primary-10: '#142820'
+        ha-color-primary-20: '#1E3D30'
+        ha-color-primary-30: '#2D5A48'
+        ha-color-primary-40: '#3E7560'
+        ha-color-primary-50: '#5A9480'
+        ha-color-primary-60: '#78AD9A'
+        ha-color-primary-70: '#8DA399'
+        ha-color-primary-80: '#B5CBC0'
+        ha-color-primary-90: '#D9E8E0'
+        ha-color-primary-95: '#ECF4EF'
+
+      dark:
+        border-contrast: '6%'
+
+        # Surfaces
+        background-color: '#181715'
+        dashboard-background: '#181715'
+
+        # Cards are two steps lighter than the background, so buttons never look like cards
+        ha-card-background: '#2F2D2A'
+        popup-background: '#181715'
+
+        # A control on a gray fill is one step lighter than that fill, on a tile as in a tray on a card
+        tile-chip-background: 'var(--fill-strong)'
+
+        # Text and icons
+        primary-text-color: '#E5E3DD'
+        secondary-text-color: 'color-mix(in srgb, var(--primary-text-color) 64%, transparent)'
+        fill-base: 'var(--primary-text-color)'
+        fill-contrast: '5%'
+        icon-color: '#A09E9A'
+        disabled-text-color: '#65635F'
+
+        # Accent
+        primary-color: '#83A794'
+        accent-color: '#6A8778'
+        dark-primary-color: '#3D5C4C'
+        light-primary-color: 'var(--ha-card-background)'
+
+        # Home Assistant's named colors in Origami's tones. The state colors use them.
+        amber-color: '#E6C68A'
+        orange-color: '#EABA89'
+        deep-orange-color: '#E2A58E'
+        red-color: '#DA8282'
+        pink-color: '#D8A9B1'
+        purple-color: '#C6ABBF'
+        deep-purple-color: '#B5A3C0'
+        indigo-color: '#9EA7C3'
+        blue-color: '#93ADCF'
+        light-blue-color: '#A5C6DA'
+        cyan-color: '#A1C6C7'
+        teal-color: '#8EB4AB'
+        green-color: '#AFC0AC'
+        light-green-color: '#B9C7AA'
+        lime-color: '#C5CCA4'
+        yellow-color: '#DCCE96'
+        brown-color: '#AE9A8B'
+        light-grey-color: '#ADAAA7'
+        grey-color: '#888682'
+        dark-grey-color: '#575552'
+        blue-grey-color: '#8F9AA2'
+        tint-strength: '4%'
+        fill-strength: '30%'
+
+        # In dark mode, a card's lighter tone shows its height, with a faint light line at its top edge
+        shadow-tint: '0, 0, 0'
+        shadow-edge: 'inset 0 0.5px 0 rgba(255, 255, 255, 0.06), 0 0 0 0.5px rgba(var(--shadow-tint), 0.35)'
+        card-shadow: 'var(--shadow-edge), 0 1px 2px rgba(var(--shadow-tint), 0.3), 0 6px 14px -6px rgba(var(--shadow-tint), 0.5)'
+        chip-shadow: 'var(--shadow-edge), 0 1px 2px rgba(var(--shadow-tint), 0.3), 0 3px 7px -3px rgba(var(--shadow-tint), 0.45)'
+        card-shadow-color: 'rgba(var(--shadow-tint), 0.65)'
+        shadow-elevated: 'var(--shadow-edge), 0 2px 6px -2px rgba(var(--shadow-tint), 0.5), 0 20px 48px -12px rgba(var(--shadow-tint), 0.7)'
+        shadow-sheet: 'var(--shadow-edge), 0 -1px 3px rgba(var(--shadow-tint), 0.25), 0 -4px 12px rgba(var(--shadow-tint), 0.25), 0 -12px 32px rgba(var(--shadow-tint), 0.35)'
+        navbar-shadow: '0px -1px 2px rgba(var(--shadow-tint), 0.3), 0px -10px 28px -8px rgba(var(--shadow-tint), 0.55)'
+
+        # Header
+        app-header-edit-background-color: 'color-mix(in srgb, var(--ha-card-background) 90%, transparent)'
+
+        # Scrollbar
+        scrollbar-thumb-color: 'rgb(100, 100, 100)'
+
+        # Buttons and dialogs
+        ha-color-fill-primary-loud-hover: 'color-mix(in srgb, var(--accent-color) 90%, #000000 10%)'
+        ha-color-fill-primary-loud-active: 'color-mix(in srgb, var(--accent-color) 80%, #000000 20%)'
+        mdc-dialog-scrim-color: 'rgba(0, 0, 0, 0.6)'
+
+        # Colors as r, g, b, for those Home Assistant can't convert itself
+        rgb-secondary-text-color: '163, 161, 157'
+        rgb-card-background-color: '47, 45, 42'
+        rgb-error-color: '218, 130, 130'
+        rgb-warning-color: '234, 186, 137'
+        rgb-success-color: '175, 192, 172'
+        rgb-info-color: '106, 135, 120'
+
+        # Primary color scale
+        ha-color-primary-05: '#0B120E'
+        ha-color-primary-10: '#131F18'
+        ha-color-primary-20: '#20342A'
+        ha-color-primary-30: '#2F4C3D'
+        ha-color-primary-40: '#3F6553'
+        ha-color-primary-50: '#5A8570'
+        ha-color-primary-60: '#83A794'
+        ha-color-primary-70: '#9CBAAB'
+        ha-color-primary-80: '#B9D0C4'
+        ha-color-primary-90: '#D8E7DE'

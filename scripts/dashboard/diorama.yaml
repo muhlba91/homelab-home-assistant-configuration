@@ -1,0 +1,165 @@
+---
+# The Origami weather card of the Overview: a paper diorama per weather, a sun and moon that set behind the hills, a chip with the next sunrise or sunset and the update time.
+# Derived from the card's own configuration (hazymorning/origami_weather, GPL-3.0, and the diorama images of hazymorning/origami, AGPL-3.0). The generator fills the __NAME__ tokens
+# and appends the temperature and the forecast strip containers (diorama.py).
+# A paper diorama for each kind of weather, with its own pictures for light and dark mode. The sun and the moon
+# cross the sky behind the hills, and the temperature and the weather stand at the top.
+type: custom:origami-weather
+weather_entity: __WEATHER__
+color_mode: theme
+card_height: 320px
+card_padding: 0px 0px 0px 0px
+card_offset: 0px 0px 0px 0px
+card_tap_action:
+  action: more-info
+sun_moon_size: 40
+sun_moon_x: dynamic
+# The chips lie on a colored card, so they have the chip shadow, as on a tile
+shadow_color: var(--tile-chip-shadow)
+# The pictures have their own clouds
+cloud_effects: false
+# One picture for each kind of weather, named after it, such as partlycloudy.webp, from the diorama folder of this repository
+background_mode: images
+# One file type, so the card does not probe other extensions (each probe is a 404)
+weather_image_type: webp
+weather_image_path: __DIORAMA__/light/
+weather_image_path_dark: __DIORAMA__/dark/
+grid_options:
+  columns: full
+  rows: auto
+content_direction: row
+content_align: end
+css: |
+  /* Origami Weather with the Origami theme's values */
+  :host {
+    --origami-text-light: var(--primary-text-color);
+    --origami-text-dark: var(--primary-text-color);
+    --origami-bottom-font-weight: var(--ha-font-weight-normal);
+    --origami-bottom-bg-filter: var(--blur-soft);
+    /* A chip's corner is 35 % of its height: the text and 6px above and below it */
+    --origami-bottom-bg-radius: calc((1em + 12px) * var(--radius-ratio));
+  }
+  /* The pictures have a clear sky, and the card paints the paper in the weather's color. Each picture is also the mask of the sky,
+     so the sun, the moon and the stars show only in the open sky and set behind the hills, the trees and the clouds. */
+  #card-root { --paper: var(--paper-default); --sky: none; }
+  #card-root.scheme-dark { --paper: var(--paper-default); }
+  #card-root.weather-sunny { --paper: var(--paper-sunny); --sky: url("__DIORAMA__/light/sunny.webp"); }
+  #card-root.scheme-dark.weather-sunny { --paper: var(--paper-sunny); --sky: url("__DIORAMA__/dark/sunny.webp"); }
+  #card-root.weather-partlycloudy { --paper: var(--paper-partlycloudy); --sky: url("__DIORAMA__/light/partlycloudy.webp"); }
+  #card-root.scheme-dark.weather-partlycloudy { --paper: var(--paper-partlycloudy); --sky: url("__DIORAMA__/dark/partlycloudy.webp"); }
+  #card-root.weather-cloudy { --paper: var(--paper-cloudy); --sky: url("__DIORAMA__/light/cloudy.webp"); }
+  #card-root.scheme-dark.weather-cloudy { --paper: var(--paper-cloudy); --sky: url("__DIORAMA__/dark/cloudy.webp"); }
+  #card-root.weather-fog { --paper: var(--paper-fog); --sky: url("__DIORAMA__/light/fog.webp"); }
+  #card-root.scheme-dark.weather-fog { --paper: var(--paper-fog); --sky: url("__DIORAMA__/dark/fog.webp"); }
+  #card-root.weather-rainy { --paper: var(--paper-rainy); --sky: url("__DIORAMA__/light/rainy.webp"); }
+  #card-root.scheme-dark.weather-rainy { --paper: var(--paper-rainy); --sky: url("__DIORAMA__/dark/rainy.webp"); }
+  #card-root.weather-pouring { --paper: var(--paper-pouring); --sky: url("__DIORAMA__/light/pouring.webp"); }
+  #card-root.scheme-dark.weather-pouring { --paper: var(--paper-pouring); --sky: url("__DIORAMA__/dark/pouring.webp"); }
+  #card-root.weather-lightning { --paper: var(--paper-lightning); --sky: url("__DIORAMA__/light/lightning.webp"); }
+  #card-root.scheme-dark.weather-lightning { --paper: var(--paper-lightning); --sky: url("__DIORAMA__/dark/lightning.webp"); }
+  #card-root.weather-lightning-rainy { --paper: var(--paper-lightning-rainy); --sky: url("__DIORAMA__/light/lightning-rainy.webp"); }
+  #card-root.scheme-dark.weather-lightning-rainy { --paper: var(--paper-lightning-rainy); --sky: url("__DIORAMA__/dark/lightning-rainy.webp"); }
+  #card-root.weather-hail { --paper: var(--paper-hail); --sky: url("__DIORAMA__/light/hail.webp"); }
+  #card-root.scheme-dark.weather-hail { --paper: var(--paper-hail); --sky: url("__DIORAMA__/dark/hail.webp"); }
+  #card-root.weather-snowy { --paper: var(--paper-snowy); --sky: url("__DIORAMA__/light/snowy.webp"); }
+  #card-root.scheme-dark.weather-snowy { --paper: var(--paper-snowy); --sky: url("__DIORAMA__/dark/snowy.webp"); }
+  #card-root.weather-snowy-rainy { --paper: var(--paper-snowy-rainy); --sky: url("__DIORAMA__/light/snowy-rainy.webp"); }
+  #card-root.scheme-dark.weather-snowy-rainy { --paper: var(--paper-snowy-rainy); --sky: url("__DIORAMA__/dark/snowy-rainy.webp"); }
+  #card-root.weather-windy { --paper: var(--paper-windy); --sky: url("__DIORAMA__/light/windy.webp"); }
+  #card-root.scheme-dark.weather-windy { --paper: var(--paper-windy); --sky: url("__DIORAMA__/dark/windy.webp"); }
+  #card-root.weather-windy-variant { --paper: var(--paper-windy-variant); --sky: url("__DIORAMA__/light/windy-variant.webp"); }
+  #card-root.scheme-dark.weather-windy-variant { --paper: var(--paper-windy-variant); --sky: url("__DIORAMA__/dark/windy-variant.webp"); }
+  #card-root.weather-clear-night { --paper: var(--paper-clear-night); --sky: url("__DIORAMA__/light/clear-night.webp"); }
+  #card-root.scheme-dark.weather-clear-night { --paper: var(--paper-clear-night); --sky: url("__DIORAMA__/dark/clear-night.webp"); }
+  #card-root.weather-exceptional { --paper: var(--paper-exceptional); --sky: url("__DIORAMA__/light/exceptional.webp"); }
+  #card-root.scheme-dark.weather-exceptional { --paper: var(--paper-exceptional); --sky: url("__DIORAMA__/dark/exceptional.webp"); }
+  #card-root.scheme-light, #card-root.scheme-dark { background-color: var(--paper); }
+  /* The landscape stands at the bottom left, however wide the card is */
+  #weather-bg > img { object-position: left bottom; }
+  #card-root.has-weather-bg :is(#sun-moon-layer, #star-canvas) {
+    -webkit-mask-image: var(--sky), linear-gradient(black 0 0);
+    -webkit-mask-position: left bottom, 0 0;
+    -webkit-mask-size: cover, 100% 100%;
+    -webkit-mask-repeat: no-repeat;
+    -webkit-mask-composite: xor;
+    mask-image: var(--sky), linear-gradient(black 0 0);
+    mask-position: left bottom, 0 0;
+    mask-size: cover, 100% 100%;
+    mask-repeat: no-repeat;
+    mask-composite: exclude;
+  }
+  /* The paper changes softly with the weather, and a new picture fades in */
+  @media (prefers-reduced-motion: no-preference) {
+    #card-root.scheme-light, #card-root.scheme-dark { transition: background-color 1.2s var(--ease-standard), transform .4s cubic-bezier(.2, 0, .2, 1); }
+    #weather-bg > img { animation: appear .9s var(--ease-standard) both; }
+  }
+  @keyframes appear { from { opacity: 0; } }
+  /* Rain, snow, birds and planes in calmer colors */
+  #weather-effects { filter: saturate(.6); }
+  /* On a wide screen, the heading above the card sets the space */
+  @media (min-width: 768px) { :host { margin: 0px 0px 0px 0px !important; } }
+button_containers:
+  # The next sunset by day, and the next sunrise by night
+  - position: custom
+    position_anchor: top-left
+    padding: 16px 16px 16px 16px
+    button_gap: 6px
+    buttons:
+      - entity: __SUN__
+        visibility:
+          - condition: state
+            entity: __SUN__
+            state: above_horizon
+        elements:
+          - type: icon
+            icon: mdi:weather-sunset-down
+          - type: text
+            entity: __SUN__
+            attribute: next_setting
+            size: 12px
+            weight: '700'
+            color: var(--primary-text-color)
+      - entity: __SUN__
+        visibility:
+          - condition: state
+            entity: __SUN__
+            state: below_horizon
+        elements:
+          - type: icon
+            icon: mdi:weather-sunset-up
+          - type: text
+            entity: __SUN__
+            attribute: next_rising
+            size: 12px
+            weight: '700'
+            color: var(--primary-text-color)
+      - entity: __UPDATED__
+        visibility:
+          - condition: state
+            entity: __STALE__
+            state: 'off'
+        elements:
+          - type: text
+            text: 'Updated'
+            size: 12px
+            weight: '500'
+            color: var(--primary-text-color)
+          - type: text
+            size: 12px
+            weight: '700'
+            color: var(--primary-text-color)
+      - entity: __UPDATED__
+        visibility:
+          - condition: state
+            entity: __STALE__
+            state: 'on'
+        elements:
+          - type: text
+            text: 'Updated'
+            size: 12px
+            weight: '500'
+            color: var(--orange-color)
+          - type: text
+            size: 12px
+            weight: '700'
+            color: var(--orange-color)
