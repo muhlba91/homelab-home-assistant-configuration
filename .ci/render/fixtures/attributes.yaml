@@ -1,0 +1,89 @@
+---
+# Fake states for the entities the generator config lists, one entry per domain.
+# A listed entity whose domain is missing here fails the render gate; add the domain.
+domains:
+  switch:
+    state: "off"
+  binary_sensor:
+    state: "off"
+  cover:
+    state: closed
+    attributes:
+      device_class: shutter
+      supported_features: 128
+      current_position: 0
+      current_tilt_position: 50
+  climate:
+    state: heat
+    attributes:
+      hvac_modes: [heat, cool, "off"]
+      hvac_action: idle
+      min_temp: 16
+      max_temp: 30
+      target_temp_step: 0.5
+      temperature: 21
+      current_temperature: 20.5
+      supported_features: 387
+  media_player:
+    state: "off"
+  vacuum:
+    state: docked
+  script:
+    state: "off"
+  automation:
+    state: "on"
+    attributes:
+      last_triggered: "2026-01-01T00:00:00+00:00"
+  update:
+    state: "off"
+    attributes:
+      installed_version: 1.0.0
+      latest_version: 1.0.0
+      title: CI update
+  sensor:
+    state: "0"
+    attributes:
+      state_class: measurement
+      unit_of_measurement: W
+      device_class: power
+
+# Entities that HA creates itself in the CI configuration.
+skip_domains: [weather]
+
+# The Plotly card needs two points to draw: these domains are posted a second time with a different value.
+post_twice: [sensor]
+
+# Module file name part -> custom element that module must define.
+elements:
+  button-card: button-card
+  plotly-graph-card: plotly-graph
+  origami-weather: origami-weather
+
+# Entities the smoke test seeds to check the list sensors and their ignore rules, by role.
+# assemble.py checks every role against ignore in the config and fails when the config no longer matches:
+#   outage: matches no ignore rule, so the outage is listed
+#   by_pattern: matches ignore.patterns, so it is skipped
+#   by_restored: matches ignore.restored_patterns only and is restored, so it is skipped
+#   restored_live: matches ignore.restored_patterns only and is not restored, so it stays listed
+# The pending update must not be in ignore.entities.
+list_sensors:
+  update:
+    entity_id: update.ci_firmware
+    state: "on"
+    attributes: { installed_version: "1.0", latest_version: "1.1" }
+  outage:
+    entity_id: sensor.ci_gone
+    state: unavailable
+    attributes: {}
+  by_pattern:
+    entity_id: sensor.multisensor_esp32_ci
+    state: unavailable
+    attributes: {}
+  by_restored:
+    entity_id: sensor.ass9_smoke_alarm_sensor_status
+    state: unavailable
+    attributes: { restored: true }
+  restored_live:
+    entity_id: sensor.ass8_smoke_alarm_sensor_status
+    state: unavailable
+    attributes: {}

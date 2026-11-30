@@ -18,39 +18,53 @@ repos:
         args: ["--allow-missing-credentials"]
       - id: detect-private-key
       - id: end-of-file-fixer
-  #      - id: no-commit-to-branch
-  #        args: [
-  #            "--branch",
-  #            "main",
-  #            "--branch",
-  #            "next"
-  #        ]
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.6
-    hooks:
-      - id: ruff
-        files: "scripts/.*\\.py$"
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.30.1
     hooks:
       - id: gitleaks
-  - repo: https://github.com/jumanjihouse/pre-commit-hooks
-    rev: 3.0.0
-    hooks:
-      - id: shellcheck
-  - repo: https://github.com/rhysd/actionlint
-    rev: v1.7.12
-    hooks:
-      - id: actionlint
+  # the paths and tools live in the mise tasks of mise.toml; the hooks only decide when to run them
   - repo: local
     hooks:
+      - id: ruff
+        name: ruff
+        entry: mise run lint:python
+        language: system
+        types: [python]
+        pass_filenames: false
+      - id: yamllint
+        name: yamllint
+        entry: mise run lint:yaml
+        language: system
+        types: [yaml]
+        pass_filenames: false
+      - id: shellcheck
+        name: shellcheck
+        entry: mise run lint:shell
+        language: system
+        types: [shell]
+        pass_filenames: false
       - id: markdownlint-cli2
         name: markdownlint-cli2
-        entry: markdownlint-cli2
+        entry: mise run lint:markdown
         language: system
         types: [markdown]
-  - repo: https://github.com/adrienverge/yamllint
-    rev: v1.38.0
-    hooks:
-      - id: yamllint
-        args: ["-c", ".yamllint.yml"]
+        pass_filenames: false
+      # needs `yarn install` once
+      - id: eslint
+        name: eslint
+        entry: mise run lint:js
+        language: system
+        pass_filenames: false
+        files: '^(scripts/dashboard/js/.*|eslint\.config)\.m?js$'
+      - id: notice
+        name: notice guard
+        entry: mise run lint:notice
+        language: system
+        pass_filenames: false
+        files: '^(NOTICE|LICENSE\.md|common/components/components\.yaml|scripts/dashboard/theme/origami\.yaml)$'
+      - id: actionlint
+        name: actionlint
+        entry: mise run lint:actions
+        language: system
+        pass_filenames: false
+        files: '^\.github/workflows/'

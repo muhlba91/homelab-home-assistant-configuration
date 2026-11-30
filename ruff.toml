@@ -1,0 +1,9 @@
+# the stricter set for script collections (120 columns); the target is the Python 3.14 of the pod image, the lowest that runs the code
+line-length = 120
+target-version = "py314"
+src = ["scripts", "scripts/components", ".ci/lint", ".ci/render", "lifecycle"]
+
+[lint]
+select = ["E", "W", "F", "B", "I", "UP"]
+# E501 is left to `ruff format`; embedded JavaScript, CSS and shell strings stay long
+ignore = ["E501"]
