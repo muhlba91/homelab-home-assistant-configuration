@@ -3,7 +3,7 @@ extra_module_url:
   # renovate: datasource=github-releases packageName=denysdovhan/vacuum-card
   # - /local/community/vacuum-card/vacuum-card.js?v=v2.12.0
   # renovate: datasource=github-releases packageName=custom-cards/button-card
-  - /local/community/button-card/button-card.js?v=v7.1.0
+  - /local/community/button-card/button-card.js?v=v7.1.1
   # renovate: datasource=github-releases packageName=MindFreeze/ha-sankey-chart
   - /local/community/ha-sankey-chart/ha-sankey-chart.js?v=v6.5.0
   # renovate: datasource=github-releases packageName=piitaya/lovelace-mushroom
