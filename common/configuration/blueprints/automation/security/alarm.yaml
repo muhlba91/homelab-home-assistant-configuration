@@ -1,8 +1,15 @@
 ---
 blueprint:
-  name: Smoke Alarm
+  name: Alarm
   domain: automation
   input:
+    kind:
+      name: Kind
+      selector:
+        select:
+          options:
+            - flood
+            - smoke
     sensor_target:
       name: Sensors to watch
       selector:
@@ -15,15 +22,13 @@ blueprint:
       selector:
         text:
     alert_title:
-      name: Alert title
-      default: FIRE ALARM
+      name: Alert title (empty uses the kind default)
+      default: ""
       selector:
         text:
     alert_tags:
-      name: Alert tags
-      default:
-        - fire
-        - rotating_light
+      name: Alert tags (empty uses the kind default)
+      default: []
       selector:
         object:
     alert_priority:
@@ -38,15 +43,13 @@ blueprint:
             - high
             - max
     cleared_title:
-      name: Cleared title
-      default: FIRE ALARM CLEARED
+      name: Cleared title (empty uses the kind default)
+      default: ""
       selector:
         text:
     cleared_tags:
-      name: Cleared tags
-      default:
-        - fire
-        - green_circle
+      name: Cleared tags (empty uses the kind default)
+      default: []
       selector:
         object:
     cleared_priority:
@@ -62,6 +65,22 @@ blueprint:
             - max
 
 variables:
+  kind: !input kind
+  title_input: !input alert_title
+  tags_input: !input alert_tags
+  cleared_title_input: !input cleared_title
+  cleared_tags_input: !input cleared_tags
+  defaults:
+    flood:
+      title: FLOOD ALARM
+      tags: [potable_water, rotating_light]
+      cleared_title: FLOOD ALARM CLEARED
+      cleared_tags: [potable_water, green_circle]
+    smoke:
+      title: FIRE ALARM
+      tags: [fire, rotating_light]
+      cleared_title: FIRE ALARM CLEARED
+      cleared_tags: [fire, green_circle]
   # Device name + entity name; falls back for entities without a device.
   display_name: >-
     {%- set e = trigger.entity_id -%}
@@ -70,28 +89,40 @@ variables:
     {{ ((d ~ ' ' ~ n) | trim) if d else (n or state_attr(e, 'friendly_name') or e) }}
 
 trigger:
+  - trigger: moisture.detected
+    target: !input sensor_target
+    options:
+      behavior: each
+    id: flood_alert
+  - trigger: moisture.cleared
+    target: !input sensor_target
+    options:
+      behavior: each
+    id: flood_cleared
   - trigger: air_quality.smoke_detected
     target: !input sensor_target
     options:
       behavior: each
-    id: alert
+    id: smoke_alert
   - trigger: air_quality.smoke_cleared
     target: !input sensor_target
     options:
       behavior: each
-    id: cleared
-condition: []
+    id: smoke_cleared
+condition:
+  - condition: template
+    value_template: "{{ trigger.id.startswith(kind ~ '_') }}"
 action:
   - choose:
       - conditions:
-          - condition: trigger
-            id: alert
+          - condition: template
+            value_template: "{{ trigger.id.endswith('_alert') }}"
         sequence:
           - action: rest_command.ntfy_notify
             data:
               topic: !input ntfy_topic
-              title: !input alert_title
-              tags: !input alert_tags
+              title: "{{ title_input or defaults[kind].title }}"
+              tags: "{{ tags_input or defaults[kind].tags }}"
               priority: !input alert_priority
               markdown: false
               message: |-
@@ -99,14 +130,14 @@ action:
                 Started: {{ as_local(trigger.to_state.last_changed).strftime('%Y-%m-%d %H:%M:%S') }}
                 Entity ID: {{ trigger.entity_id }}
       - conditions:
-          - condition: trigger
-            id: cleared
+          - condition: template
+            value_template: "{{ trigger.id.endswith('_cleared') }}"
         sequence:
           - action: rest_command.ntfy_notify
             data:
               topic: !input ntfy_topic
-              title: !input cleared_title
-              tags: !input cleared_tags
+              title: "{{ cleared_title_input or defaults[kind].cleared_title }}"
+              tags: "{{ cleared_tags_input or defaults[kind].cleared_tags }}"
               priority: !input cleared_priority
               markdown: false
               message: |-

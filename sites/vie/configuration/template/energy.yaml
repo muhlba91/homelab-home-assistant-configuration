@@ -1,11 +1,7 @@
 ---
-# Home Dashboard energy sensors (Overview > Solar & Energy).
-# Inputs: the daily utility meters in packages/energy.yaml.
-# Reads specific entities (no domain iteration), so no template loop.
-#
-# Missing values: a meter that is `unknown` has not counted anything yet, so
-# it counts as 0. A meter that is `unavailable` is broken, so the sensor is
-# unavailable too, instead of showing a misleading 0.
+# Overview Solar & Energy sensors from the daily meters in packages/energy.yaml and the grid and inverter sensors.
+# A meter that is `unknown` counts as 0; one that is `unavailable` makes the sensor unavailable.
+# House: Power and House: Consumed Today are own use plus grid import, never below 0.
 - sensor:
     - unique_id: b4943639-2127-4a34-a55d-d5136004af96
       name: "Solar: Produced Today"
@@ -54,3 +50,20 @@
         {%- set produced = states('sensor.solar_energy_today') | float(0) / 1000 -%}
         {%- set export = states('sensor.grid_export_today') | float(0) -%}
         {{ [produced - export, 0] | max | round(2) }}
+    - unique_id: 2d0e6f8a-3b71-4c59-8a14-7e5c9b0d1f36
+      name: "House: Power"
+      default_entity_id: sensor.house_power
+      unit_of_measurement: W
+      device_class: power
+      state_class: measurement
+      availability: "{{ has_value('sensor.energy_meter_p') and has_value('sensor.solar_own_use_power') }}"
+      state: >-
+        {{ [states('sensor.solar_own_use_power') | float(0) + states('sensor.energy_meter_p') | float(0), 0] | max | round(0) | int }}
+    - unique_id: 8b4a1c7e-5d92-4e03-b6f8-1a9c3e7d5b20
+      name: "House: Consumed Today"
+      default_entity_id: sensor.house_consumed_today
+      unit_of_measurement: kWh
+      device_class: energy
+      availability: "{{ has_value('sensor.solar_own_use_today') and has_value('sensor.grid_imported_today') }}"
+      state: >-
+        {{ (states('sensor.solar_own_use_today') | float(0) + states('sensor.grid_imported_today') | float(0)) | round(2) }}

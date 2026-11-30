@@ -1,0 +1,30 @@
+---
+# Summary of all air conditioners for the Overview (Indoor climate pill), see DASHBOARD.md.
+- sensor:
+    # State: number of running units, over every climate entity. Attributes feed the Overview pill.
+    - unique_id: 8d2f4a61-3c7e-4b95-a0d8-6e1f9b2c4a71
+      name: "House: AC Status"
+      default_entity_id: sensor.house_ac_status
+      state: >-
+        {{ states.climate | rejectattr('state', 'in', ['off', 'unavailable', 'unknown']) | list | count }}
+      icon: >-
+        {%- set running = states.climate | rejectattr('state', 'in', ['off', 'unavailable', 'unknown'])
+        | map(attribute='state') | list -%}
+        {%- if running | count == 0 -%}mdi:air-conditioner
+        {%- elif running | reject('eq', 'cool') | list | count == 0 -%}mdi:snowflake
+        {%- elif running | reject('eq', 'heat') | list | count == 0 -%}mdi:fire
+        {%- else -%}mdi:air-conditioner{%- endif -%}
+      attributes:
+        summary: >-
+          {%- set words = {'cool': 'cooling', 'heat': 'heating', 'dry': 'drying', 'fan_only': 'fan only', 'auto': 'auto'} -%}
+          {%- set running = states.climate | rejectattr('state', 'in', ['off', 'unavailable', 'unknown'])
+          | map(attribute='state') | map('replace', 'heat_cool', 'auto') | list -%}
+          {%- if running | count == 0 -%}All AC off
+          {%- else -%}
+          {%- set ns = namespace(parts=[]) -%}
+          {%- for mode in ['cool', 'heat', 'dry', 'fan_only', 'auto'] -%}
+          {%- set n = running | select('eq', mode) | list | count -%}
+          {%- if n > 0 -%}{%- set ns.parts = ns.parts + [n ~ ' ' ~ words[mode]] -%}{%- endif -%}
+          {%- endfor -%}
+          {{ ns.parts | join(' · ') }}
+          {%- endif -%}

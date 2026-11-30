@@ -1,22 +1,17 @@
 ---
-dashboards:
-  # The key "lovelace" replaces the built-in Overview (URL /lovelace).
-  # Which dashboard opens first is a UI setting (system default for all users,
-  # optional per-user override): see DASHBOARD.md, "Registration and default
-  # dashboard".
-  lovelace:
-    mode: yaml
-    filename: ui-lovelace.yaml
-    title: Home
-    icon: mdi:home-heart
-    show_in_sidebar: true
+# The generator writes both dashboards into dashboard_generated/dashboards/ (see DASHBOARD.md).
+# The key "lovelace" replaces the built-in Overview (URL /lovelace).
+lovelace:
+  mode: yaml
+  filename: dashboard_generated/dashboards/home.yaml
+  title: Home
+  icon: mdi:home-heart
+  show_in_sidebar: true
 
-  # Private test dashboard (URL /home-playground), administrators only.
-  # The key must contain a hyphen and be a lowercase slug.
-  home-playground:
-    mode: yaml
-    filename: ui-lovelace-playground.yaml
-    title: Playground
-    icon: mdi:flask
-    show_in_sidebar: true
-    require_admin: true
+tech-hub:
+  mode: yaml
+  filename: dashboard_generated/dashboards/tech-hub.yaml
+  title: Tech Hub
+  icon: mdi:toolbox-outline
+  show_in_sidebar: true
+  require_admin: true

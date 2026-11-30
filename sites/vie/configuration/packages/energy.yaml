@@ -1,11 +1,7 @@
 ---
-# Daily utility meters for the Home Dashboard (Overview > Solar & Energy, "Today" block).
-# utility_meter has no include folder, so it lives in a package (like auth_oidc).
-# The derived sensors are in template/energy.yaml.
-# Daily utility meters use the same sources as the Energy dashboard and reset
-# together at local midnight. They keep their value while the inverter sleeps
-# at night (unavailable states are ignored), unlike the inverter's own day
-# counter.
+# Daily utility meters for the Overview "Today" block; derived sensors are in template/energy.yaml.
+# They reset at local midnight and ignore unavailable states, so they keep their value while the inverter sleeps.
+# utility_meter has no include folder, so it lives in a package.
 utility_meter:
   solar_energy_today:
     unique_id: ba9c5b8d-6097-4b38-8c35-810e6e11f14a

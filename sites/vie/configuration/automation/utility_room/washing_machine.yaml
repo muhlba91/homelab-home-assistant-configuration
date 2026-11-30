@@ -1,10 +1,7 @@
 ---
-# Washing machine notifications (ntfy).
-# All three trigger on sensor.washing_machine_phase (template/washing_machine.yaml),
-# the same definition the dashboard uses. `to` plus `not_from` keeps pause and
-# resume, error and resume, and Home Assistant restarts from sending a second
-# notification.
-# Icons: first tag = device, second tag = state. Times are local.
+# Washing machine notifications (ntfy) on sensor.washing_machine_phase (template/washing_machine.yaml).
+# `to` plus `not_from` keeps pause, resume, error and restarts from sending a second notification.
+# Tags: first = device, second = state. Times are local.
 
 - id: 632bef03-9a3a-4f65-8207-4a07ef1f5f25
   alias: "Utility Room: Washing Machine: Started"

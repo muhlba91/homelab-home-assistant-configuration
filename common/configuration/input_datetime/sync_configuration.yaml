@@ -1,0 +1,6 @@
+---
+# time of the last nightly sync run; the watchdog alarms if it is before tonight's start
+sync_last_result:
+  name: Sync Configuration Last Result
+  has_date: true
+  has_time: true

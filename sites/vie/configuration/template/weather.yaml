@@ -1,18 +1,7 @@
 ---
-# Weather for the Overview's Outdoor (Forecast) tile. Source: weather.home
-# (Met.no). Met.no is a forecast service: its "current" values are the model's
-# values for the current hour, not a measurement, and the entity has no
-# observation time stamp. The age of the data is therefore taken from the
-# entity itself (last_updated: when any of its values last changed).
-
-# Today's low and high. Forecasts are no longer attributes of the weather
-# entity; they must be requested with weather.get_forecasts, so this block is
-# trigger-based: it refreshes whenever the weather entity changes, every 30
-# minutes, and on template reload. If a request fails, the sensors keep their
-# last values. Today's entry is found by its local date; without one the
-# sensors are unknown instead of showing another day's values.
-# (The two sensors repeat the same small search on purpose: it avoids relying
-# on variables crossing from the actions into the entity templates.)
+# Today's low and high from weather.home (Met.no); the age of the data is the entity's last_updated.
+# Trigger-based: weather.get_forecasts must be requested, so the block refreshes on entity change, every 30 minutes and on template reload.
+# Both sensors repeat the same search on purpose: variables do not cross from the actions into the entity templates.
 - triggers:
     - trigger: state
       entity_id: weather.home
