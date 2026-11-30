@@ -1,0 +1,202 @@
+---
+# One entry per downloaded component, installed by scripts/components/install.py.
+# digest: sha256 (64 hex characters) of the downloaded file, or the commit SHA (40) of the tag.
+# Entries pinned by commit or digest keep `digest` next to `version`; release_assets entries (plotly) have none.
+components:
+  - name: button-card
+    # renovate: datasource=github-release-attachments packageName=custom-cards/button-card
+    target: www_components
+    version: v7.1.1
+    digest: c0a6266473621edb052170eb4a8793f634c568115e7ec0f9e928a64d3f290521
+    kind: file
+    source: https://github.com/custom-cards/button-card/releases/download/{version}/button-card.js
+    destination: www/components/button-card
+    entry: button-card.js
+    license: MIT
+
+  - name: plotly-graph-card
+    # renovate: datasource=github-releases packageName=dbuezas/lovelace-plotly-graph-card
+    target: www_components
+    version: v4.0.2
+    kind: release_assets
+    source: https://api.github.com/repos/dbuezas/lovelace-plotly-graph-card/releases/tags/{version}
+    destination: www/components/plotly-graph-card
+    entry: plotly-graph-card.js
+    license: MIT
+
+  - name: origami-weather
+    # renovate: datasource=github-tags packageName=hazymorning/origami_weather versioning=loose
+    target: www_components
+    version: V1.7
+    digest: 8e3dad88dd0364785cc7a5aa767b2397ab14619a
+    kind: archive
+    source: https://github.com/hazymorning/origami_weather/archive/refs/tags/{version}.tar.gz
+    strip: 1
+    sub_path: dist
+    destination: www/components/origami-weather
+    entry: origami-weather.js
+    license: GPL-3.0-only
+
+  - name: montserrat
+    # renovate: datasource=npm packageName=@fontsource-variable/montserrat
+    target: www_components
+    version: 5.3.0
+    kind: archive
+    source: https://registry.npmjs.org/@fontsource-variable/montserrat/-/montserrat-{version}.tgz
+    registry: https://registry.npmjs.org/@fontsource-variable/montserrat/{version}
+    strip: 1
+    include:
+      - LICENSE
+      - files/montserrat-latin-wght-normal.woff2
+    font_face:
+      family: Montserrat Variable
+      weight: 100 900
+      file: files/montserrat-latin-wght-normal.woff2
+      css: montserrat.css
+    destination: www/components/montserrat
+    entry: montserrat.css
+    license: OFL-1.1
+
+  - name: origami-dioramas
+    # renovate: datasource=github-tags packageName=hazymorning/origami versioning=loose
+    target: www_components
+    version: V3.0
+    digest: 8b2b0ece670a98bf9123871aa4e88cecfd0060ba
+    kind: archive
+    source: https://github.com/hazymorning/origami/archive/refs/tags/{version}.tar.gz
+    strip: 1
+    sub_path: dashboard/weather/diorama
+    destination: www/components/origami-dioramas
+    license: AGPL-3.0-only
+
+  - name: hass-oidc-auth
+    # renovate: datasource=github-release-attachments packageName=christiaangoossens/hass-oidc-auth
+    target: custom_components
+    version: v1.4.0
+    digest: b0d27b8128ccc9bdca9f0962fd5fa44c5c790c34fa6c01851b73a8ac4b43a0fb
+    kind: archive
+    source: https://github.com/christiaangoossens/hass-oidc-auth/releases/download/{version}/hass-oidc-auth.zip
+    destination: custom_components/auth_oidc
+    license: MIT
+
+  - name: smartthinq-sensors
+    # renovate: datasource=github-tags packageName=ollo69/ha-smartthinq-sensors
+    target: custom_components
+    version: v0.43.0
+    digest: 4b6228b21f61ff5f0c8032f256100724398bad18
+    kind: git
+    source: https://github.com/ollo69/ha-smartthinq-sensors.git
+    sub_path: custom_components
+    destination: custom_components
+    license: Apache-2.0
+
+  - name: panasonic-cc
+    # renovate: datasource=github-tags packageName=sockless-coding/panasonic_cc
+    target: custom_components
+    version: 2026.11.1
+    digest: 7604c1304da481a69b701263bb294c0c5f1c6ba3
+    kind: git
+    source: https://github.com/sockless-coding/panasonic_cc.git
+    sub_path: custom_components
+    destination: custom_components
+    license: MIT
+
+  - name: presence-simulation
+    # renovate: datasource=github-tags packageName=slashback100/presence_simulation
+    target: custom_components
+    version: v7.1
+    digest: fea828c436ce48eb438bc0b0610653512049e2f2
+    kind: git
+    source: https://github.com/slashback100/presence_simulation.git
+    sub_path: custom_components
+    destination: custom_components
+    license: MIT
+
+  - name: home-llm
+    # renovate: datasource=github-tags packageName=acon96/home-llm
+    target: custom_components
+    version: v0.5.2
+    digest: f43acb9a8626902de63850d8d64380c7472686a1
+    kind: git
+    source: https://github.com/acon96/home-llm.git
+    sub_path: custom_components
+    destination: custom_components
+    license: MIT
+
+  - name: hass-node-red
+    # renovate: datasource=github-tags packageName=zachowj/hass-node-red
+    target: custom_components
+    version: v5.0.0
+    digest: e39c9d520f37f02a9ac8a15ce3637f33599706e0
+    kind: git
+    source: https://github.com/zachowj/hass-node-red.git
+    sub_path: custom_components
+    destination: custom_components
+    license: MIT
+
+  - name: onyx-homeassistant-integration
+    # renovate: datasource=github-tags packageName=muhlba91/onyx-homeassistant-integration
+    target: custom_components
+    version: v14.0.1
+    digest: abd59fe3dd8d7ef2334dc8e31df5884ee4d4e803
+    kind: git
+    source: https://github.com/muhlba91/onyx-homeassistant-integration.git
+    sub_path: custom_components
+    destination: custom_components
+    license: MIT
+
+  - name: hass-dreo
+    # renovate: datasource=github-tags packageName=JeffSteinbok/hass-dreo
+    target: custom_components
+    version: v1.11.13
+    digest: 034e784b20021b4cfb36a36f6f570acca180ab37
+    kind: git
+    source: https://github.com/JeffSteinbok/hass-dreo.git
+    sub_path: custom_components
+    destination: custom_components
+    license: MIT
+
+  - name: ha-google-cloud-stt
+    # renovate: datasource=github-tags packageName=chatziko/ha-google-cloud-stt
+    target: custom_components
+    version: v0.3.1
+    digest: 25f4ae7f0ab7f684d662f56322f08d7c8bccb5fc
+    kind: git
+    source: https://github.com/chatziko/ha-google-cloud-stt
+    sub_path: custom_components
+    destination: custom_components
+    # no license file in the repository
+    license: NOASSERTION
+
+  - name: frigate-hass-integration
+    # renovate: datasource=github-tags packageName=blakeblackshear/frigate-hass-integration
+    target: custom_components
+    version: v5.16.0
+    digest: b62b56aba237820fbfe4a7a0d8cdc9964872dd8c
+    kind: git
+    source: https://github.com/blakeblackshear/frigate-hass-integration.git
+    sub_path: custom_components
+    destination: custom_components
+    license: MIT
+
+  - name: mcp-assist
+    # renovate: datasource=github-tags packageName=mike-nott/mcp-assist
+    target: custom_components
+    version: v0.19.1
+    digest: fa5d049061a9a17b425f5beafb71e954a4156f44
+    kind: git
+    source: https://github.com/mike-nott/mcp-assist.git
+    sub_path: custom_components
+    destination: custom_components
+    license: MIT
+
+  - name: ha-gemini-live
+    # renovate: datasource=github-tags packageName=matt123p/ha-gemini-live
+    target: custom_components
+    version: v1.0.13
+    digest: b6e2da617b9efae3962b8c79e69c791050e02bc5
+    kind: git
+    source: https://github.com/matt123p/ha-gemini-live
+    sub_path: custom_components
+    destination: custom_components
+    license: MIT

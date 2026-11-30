@@ -1,2 +1,5 @@
 ---
-sync_configuration: /scripts/sync_configuration.sh
+# the sync outlives the 60 s shell_command limit, so it starts detached and reports through ntfy and the helper
+sync_configuration: setsid sh -c '/bin/sh /scripts/sync_configuration.sh run' >/dev/null 2>&1 &
+# /bin/sh runs the wrapper, so a missing one exits 127 instead of raising an error
+sync_configuration_started: /bin/sh /scripts/sync_configuration.sh started
