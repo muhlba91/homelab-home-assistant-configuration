@@ -655,7 +655,6 @@ Ideas and dropped items. Check here before proposing something; it may have been
 | Topic                                   | Status  | Notes                                                                                                                         |
 | --------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | Alert rules in the backend              | Planned | Move the registry rules to backend sensors together with notifications; this removes `registry.js` and its tests              |
-| Wrapper fallback for a rollback         | Dropped | The wrapper has one path; the merge goes first and the rollback is a forward fix ([Rolling Back](#rolling-back))              |
 | Minimal native fallback dashboard       | Dropped | `home-basic` was planned; the rollback restores the old dashboard and the gate catches a broken module                        |
 | Mutation tests in CI                    | Dropped | Unit tests render an extended config instead (`test_views.py`)                                                                |
 | Sidebar contents for all users          | Parked  | Stored per user; no system setting. `custom-sidebar` would patch the frontend                                                 |

@@ -4,7 +4,7 @@ The template entities behind the dashboard: the ones the generator writes into `
 
 ## Generated List Sensors
 
-`scripts/dashboard/backend.py` writes two trigger-based template blocks; both run every `thresholds.list_interval_minutes`, at start and on `event_template_reloaded`.
+`scripts/dashboard/backend.py` writes two trigger-based template blocks, the missing-entities sensor alone and the other two together; both run every `thresholds.list_interval_minutes`, at start and on `event_template_reloaded`.
 
 | Entity                                 | State                                           | Attribute                                  |
 | -------------------------------------- | ----------------------------------------------- | ------------------------------------------ |
