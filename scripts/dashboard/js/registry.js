@@ -1,6 +1,7 @@
 /* Alert registry: the one place that decides what needs attention.
    createRegistry(config, env): config = every entity map, name, threshold and wording; env = {states, hass, hooks}, hooks optional. */
-/* the battery list per states object: every card of one update shares the object, so the scan runs once per update */
+/* the battery list per states object and hass: the cards of one update share both, and button-card keeps one states proxy per card across updates, so a
+   new hass must rescan */
 const batteryLists = new WeakMap();
 function createRegistry(config, env) {
   const SC = config;
@@ -82,7 +83,8 @@ function createRegistry(config, env) {
       const b = H.batteries();
       if (b !== undefined) return b;
     }
-    if (batteryLists.has(states)) return batteryLists.get(states);
+    const hit = batteryLists.get(states);
+    if (hit && hit.hass === hass) return hit.list;
     const out = [];
     Object.keys(states).forEach((e) => {
       if (!isBattery(e)) return;
@@ -93,8 +95,9 @@ function createRegistry(config, env) {
         out.push({name: name, v: N(e), txt: Math.round(N(e)) + ' %', ent: e});
       }
     });
-    batteryLists.set(states, out.sort((a, b) => a.v - b.v));
-    return batteryLists.get(states);
+    const list = out.sort((a, b) => a.v - b.v);
+    batteryLists.set(states, {hass, list});
+    return list;
   };
   const SR_LEVEL = {critical: 0, high: 1, warn: 2, info: 3, presence: 4};
   const rowName = (name, dev) => name + '<span class="srdev" style="color:var(--secondary-text-color);font-weight:400"> · ' + dev + '</span>';

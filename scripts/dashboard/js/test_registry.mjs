@@ -197,13 +197,17 @@ test("isBattery: the device class or a room list makes one, a skip rule or a ski
   for (const id of ["sensor.skipped_battery", listed, "sensor.phone_battery"]) assert.equal(R.isBattery(id), false, id);
 });
 
-test("issBatteries: one list per states object, a new states object is scanned again", () => {
+test("issBatteries: one list per states object and hass, a new states object or a new hass is scanned again", () => {
   const states = { ...BASE(), "sensor.x_battery": st("5", { device_class: "battery" }) };
-  const first = build(states).issBatteries();
+  const hass = { entities: {} };
+  const first = build(states, hass).issBatteries();
   assert.equal(first.length, 1);
-  assert.equal(build(states).issBatteries(), first);
+  assert.equal(build(states, hass).issBatteries(), first);
   const next = { ...states, "sensor.x_battery": st("90", { device_class: "battery" }) };
-  assert.equal(build(next).issBatteries().length, 0);
+  assert.equal(build(next, hass).issBatteries().length, 0);
+  /* button-card keeps its states proxy across updates and passes a new hass */
+  states["sensor.x_battery"] = st("90", { device_class: "battery" });
+  assert.equal(build(states, { entities: {} }).issBatteries().length, 0);
 });
 
 test("a safety sensor that is missing from the states reads as no report", () => {
