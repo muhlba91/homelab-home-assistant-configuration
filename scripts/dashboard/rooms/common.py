@@ -124,7 +124,7 @@ def power_button(entity: str, size: int = 40) -> dict:
     entity: the entity ID
     size: button size in pixels
     """
-    on = "entity.state === 'on'"
+    on = "entity && entity.state === 'on'"
     return {
         "card": {
             "type": "custom:button-card",

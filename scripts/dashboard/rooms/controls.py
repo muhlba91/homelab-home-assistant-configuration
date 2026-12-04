@@ -142,7 +142,7 @@ def toggle_card(room: dict, device: dict) -> dict:
     tap: dict = {"action": "toggle"}
     if device.get("confirm_on"):
         tap["confirmation"] = field(
-            f"return entity.state === 'on' ? false : {{text: {json.dumps(device['confirm_on'])}}};"
+            f"return entity && entity.state === 'on' ? false : {{text: {json.dumps(device['confirm_on'])}}};"
         )
     result = button_card(
         {
