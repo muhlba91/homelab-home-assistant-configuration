@@ -82,6 +82,14 @@ class TestBuild(unittest.TestCase):
             self.assertFalse([n for n in files if n.startswith("packages/")])
             self.assertEqual(yaml.safe_load(files["dashboards/home.yaml"])["origami_version"], version)
 
+    def test_generated_expressions_guard_a_missing_entity(self):
+        # button-card passes an undefined entity while the integration is loading
+        unguarded = re.compile(r"(?<![\w.])(?<!entity && )entity\.(?:state|attributes)")
+        with tempfile.TemporaryDirectory() as out:
+            build(CONFIG_PATH, Path(out))
+            for path in sorted((Path(out) / "dashboards").glob("*.yaml")):
+                self.assertEqual(unguarded.findall(path.read_text()), [], path.name)
+
     def test_every_card_with_fields_boots(self):
         with tempfile.TemporaryDirectory() as out:
             build(CONFIG_PATH, Path(out))
