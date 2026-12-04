@@ -6,7 +6,9 @@ function createEnergy(R, ui, config) {
     const E = config.energy;
     const v = (e) => (ok(e) ? N(e) : null);
     const imp = v(config.house.grid_import_power), exp = v(config.house.grid_export_power), pv = v(E.solar_power);
-    const metered = imp !== null;
+    /* the inverter is unavailable at night (no solar values); with solar production the own use needs its sensor or the export to subtract from */
+    const ownKnown = v(E.own_use_power) !== null || pv === null || pv <= 0 || exp !== null;
+    const metered = imp !== null && ownKnown;
     const impW = imp || 0, expW = exp || 0;
     const sun = pv !== null && pv > 10;
     const ownW = v(E.own_use_power) !== null ? v(E.own_use_power) : (pv !== null ? Math.max(0, pv - expW) : 0);

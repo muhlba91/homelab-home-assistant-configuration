@@ -29,6 +29,22 @@ test("sun with export: house is own use plus import, headline names the export",
   assert.equal(e.sub, "100 % from solar");
 });
 
+test("sun without own use and export: no meter data instead of a fabricated zero export", () => {
+  const s = QUIET();
+  Object.assign(s, { "sensor.pv": st("3000"), "sensor.own": st("unavailable"), "sensor.imp": st("0"), "sensor.exp": st("unavailable") });
+  const e = energy(s);
+  assert.equal(e.metered, false);
+  assert.equal(e.sub, "No meter data");
+});
+
+test("night with the inverter and its own use unavailable stays metered", () => {
+  const s = QUIET();
+  Object.assign(s, { "sensor.pv": st("unavailable"), "sensor.own": st("unavailable"), "sensor.imp": st("5"), "sensor.exp": st("unavailable") });
+  const e = energy(s);
+  assert.equal(e.metered, true);
+  assert.equal(e.legend.solar(), "Asleep");
+});
+
 test("house power never goes below zero", () => {
   const s = QUIET();
   Object.assign(s, { "sensor.own": st("-50"), "sensor.imp": st("-100") });
