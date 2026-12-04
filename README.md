@@ -137,13 +137,14 @@ Environment of `sync.sh`:
 
 Who does what: the owner approves every live action, makes the cluster apps repository change (or has Claude make it, uncommitted, on that repository's `main` when asked) and holds the `kubectl` access. Times are Home Assistant's (Europe/Vienna).
 
-The first deploy is manual. The old cluster wrapper calls `configuration.sh` and `prepare.sh` with the old arguments, so a merge before the new wrapper breaks the nightly run and the pod start. The new wrapper falls back to the old steps while `lifecycle/sync.sh` is missing, so it goes first.
+The first deploy is manual. Merging does not touch the pod: Home Assistant reads the repository at the pod start and at the nightly run. The old cluster wrapper calls `configuration.sh` and `prepare.sh` with the old arguments, so a pod start or the nightly run between the merge and the new wrapper fails. Merge by day, roll out the wrapper right after, and delete the pod while watching the init containers.
 
 1. Create the token: in Home Assistant, Profile, Security, create a long-lived access token and store it as `sync_ha_token` in `sites/vie/configuration/secrets.enc.yaml` with `sops` (`sops sites/vie/configuration/secrets.enc.yaml`). The secret `sync_webhook_id` is unused and can go.
 1. Back up the managed entries of `/config` (the top-level entries of `common/configuration/`, `sites/<site>/configuration/` and `dashboard_generated/`) with `cp -a` on the pod: the first deploy swaps them whole.
-1. Roll out the new wrapper with the fallback ([Cluster Wrapper](#cluster-wrapper)). Until the merge, it keeps running the old steps.
-1. Merge. If the pod starts after the merge and before the hand run, its init container has already deployed on the startup path (`sync.sh true`); read `check_config.log` in the state folder and the pod log instead, and skip step 5.
-1. Run the first deploy by hand the same day, before 00:01:10. The run prints nothing; its output goes to `sync.log` in the state folder. A first deploy has no manifest, so everything counts as changed and it restarts Home Assistant.
+1. Merge by day.
+1. Merge the cluster apps change right away ([Cluster Wrapper](#cluster-wrapper)); the pod is not restarted by it.
+1. Delete the pod and read the logs of the init containers (`kubectl logs <pod> -c 003-configuration-sync`). The startup path (`sync.sh true`) deploys, so skip the next step when `check_config.log` in the state folder shows a pass; the first deploy has no manifest, so everything counts as changed.
+1. Otherwise run the first deploy by hand before 00:01:10. The run prints nothing; its output goes to `sync.log` in the state folder.
 
    ```bash
    # through the wrapper, which decrypts the secrets (check_config needs secrets.yaml)
@@ -158,30 +159,21 @@ The restart creates the helper `input_datetime.sync_last_result` and the run set
 
 Not checked from this repository: the wrapper is `extensions/configmap-scripts.yaml` in the cluster apps repository, installed as `/scripts/sync_configuration.sh`, and it is the only caller of `sync.sh` outside Home Assistant. Requirements for the change:
 
-- It stays POSIX sh (`#!/bin/sh`, `set -eu`).
+- It stays POSIX sh (`#!/bin/sh`, `set -eu`) and has no fallback to the old steps.
 - It passes `run`, `true` and `started` through (`"$@"`) and nothing else.
 - It runs `apk add bash libarchive-tools git sops flock curl` only when one of them is missing, and never fails the init container because of it.
-- It exports `DATA_PATH`, `STATE_PATH` and `REPO_PATH`.
-- It runs `sops.sh d` before `run` and `true`, never before `started`: `started` runs inside the 60 s `shell_command` limit and needs no secrets or extra tools.
+- It reads `DATA_PATH`, `STATE_PATH` and `REPO_PATH` from the container environment.
+- It runs `sops.sh d` before `run` and `true`, never before `started`: `started` runs inside the 60 s `shell_command` limit and needs no secrets or extra tools. A failed `sops.sh d` is logged; `true` goes on (the pod must start), `run` exits 1.
 - `run` keeps the detached start of `shell_command.sync_configuration` (`setsid`, output discarded), because a deploy outlives the 60 s limit.
-- It falls back to the old steps when `lifecycle/sync.sh` is missing, so a revert to a tree without it keeps the pod running ("Rolling Back" in [`DASHBOARD.md`](DASHBOARD.md)).
-- Init container `003-configuration-sync` needs the same `envFrom` as Home Assistant: `check_config` resolves `!env_var` names and `notify()` reads `NTFY_AUTH_TOKEN`.
+- Init container `003-configuration-sync` runs the Home Assistant image (`check_config` needs `python3 -m homeassistant`) with the same `env` and `envFrom` as Home Assistant: `check_config` resolves `!env_var` names and `notify()` reads `NTFY_AUTH_TOKEN`. It needs memory for the check (768Mi requested, 1536Mi limit; tune after the first start).
 
 An outline of the logic, not the real file:
 
 ```text
 #!/bin/sh
 set -eu
-# exports of DATA_PATH, STATE_PATH, REPO_PATH
-if [ -f "${REPO_PATH}/lifecycle/sync.sh" ]; then
-  case "${1:-}" in
-    started) ;;
-    *) # apk add of missing tools, never failing
-       bash "${REPO_PATH}/lifecycle/sops.sh" d "${REPO_PATH}" ;;
-  esac
-  exec bash "${REPO_PATH}/lifecycle/sync.sh" "$@"
-fi
-# old behavior: apk add, sops.sh d, configuration.sh, prepare.sh
+# not for started: apk add of missing tools (never failing), sops.sh d
+exec bash "${REPO_PATH}/lifecycle/sync.sh" "$@"
 ```
 
 ### Encrypting Secrets
