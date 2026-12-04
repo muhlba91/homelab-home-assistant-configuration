@@ -10,8 +10,10 @@ function createAttention(R, ui, config) {
       const device = '<br><span style="color:var(--secondary-text-color);font-weight:400;font-size:13px">$1</span>';
       return Object.assign({}, row, {name: row.name.replace(/<span class="srdev"[^>]*> · (.*?)<\/span>/, device)});
     };
-    const maintenance = status.ok ? issues.filter((i) => i.kind === 'maint').map((i) => stack(i.row)) : [{icon: 'mdi:alert-outline', color: '--orange-color',
-      name: W.unavailable, val: 'See the console', tone: 'warn', txt: W.unavailable}];
+    const warnRow = (name) => ({icon: 'mdi:alert-outline', color: '--orange-color', name, val: 'See the console', tone: 'warn', txt: name});
+    /* a failed rule leaves the status ok but incomplete: it is listed so that the page never claims an all-clear */
+    const maintenance = status.ok ? issues.filter((i) => i.kind === 'maint').map((i) => stack(i.row)).concat(issues.filter((i) => i.kind === 'registry')
+      .map((i) => warnRow(i.title))) : [warnRow(W.unavailable)];
     const batteries = status.ok ? R.issBatteries().map((b) => ({icon: 'mdi:battery-alert-variant-outline', color: '--orange-color', name: b.name, val: b.txt,
       tone: 'warn', ent: b.ent, txt: b.name + ' battery is low'})) : [];
     const silent = issues.filter((i) => i.kind === 'noreport').map((i) => stack(i.row)).sort((a, b) => b.age - a.age);
