@@ -135,14 +135,13 @@ Environment of `sync.sh`:
 
 ### Runbook
 
-Who does what: the owner approves every live action, makes the cluster apps repository change (or has Claude make it, uncommitted, on that repository's `main` when asked) and holds the `kubectl` access. Times are Home Assistant's (Europe/Vienna).
+Who does what: the owner approves every live action, makes the cluster apps repository change and holds the `kubectl` access. Times are Home Assistant's (Europe/Vienna).
 
-The first deploy is manual. Merging does not touch the pod: Home Assistant reads the repository at the pod start and at the nightly run. The old cluster wrapper calls `configuration.sh` and `prepare.sh` with the old arguments, so a pod start or the nightly run between the merge and the new wrapper fails. Merge by day, roll out the wrapper right after, and delete the pod while watching the init containers.
+The first deploy happens at the pod start or, failing that, by hand. A merge reaches the pod through git-sync at the next pod start or nightly run. The old cluster wrapper calls `configuration.sh` and `prepare.sh` with the old arguments, so either fails between the merge and the new wrapper.
 
 1. Create the token: in Home Assistant, Profile, Security, create a long-lived access token and store it as `sync_ha_token` in `sites/vie/configuration/secrets.enc.yaml` with `sops` (`sops sites/vie/configuration/secrets.enc.yaml`). The secret `sync_webhook_id` is unused and can go.
 1. Back up the managed entries of `/config` (the top-level entries of `common/configuration/`, `sites/<site>/configuration/` and `dashboard_generated/`) with `cp -a` on the pod: the first deploy swaps them whole.
-1. Merge by day.
-1. Merge the cluster apps change right away ([Cluster Wrapper](#cluster-wrapper)); the pod is not restarted by it.
+1. Merge by day, then right away the cluster apps change ([Cluster Wrapper](#cluster-wrapper)); it does not restart the pod.
 1. Delete the pod and read the logs of the init containers (`kubectl logs <pod> -c 003-configuration-sync`). The startup path (`sync.sh true`) deploys, so skip the next step when `check_config.log` in the state folder shows a pass; the first deploy has no manifest, so everything counts as changed.
 1. Otherwise run the first deploy by hand before 00:01:10. The run prints nothing; its output goes to `sync.log` in the state folder.
 
