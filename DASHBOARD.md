@@ -549,8 +549,8 @@ The order and the reasons are in the [Runbook](README.md#runbook) of `README.md`
 
 - [ ] Create the access token and store it as `sync_ha_token` in `sites/vie/configuration/secrets.enc.yaml`.
 - [ ] Back up the managed entries of `/config`.
-- [ ] Roll out the new cluster wrapper with its fallback, before the merge ([Cluster Wrapper](README.md#cluster-wrapper)).
-- [ ] Merge the branch.
+- [ ] Merge the branch by day.
+- [ ] Merge the cluster apps change right after ([Cluster Wrapper](README.md#cluster-wrapper)), then delete the pod and watch the init containers.
 - [ ] Run the first deploy by hand the same day, before 00:01:10; if the pod started after the merge, the startup path already deployed: check `check_config.log` in the state folder instead.
 - [ ] Remove the orphans ([Orphans After the First Deploy](#orphans-after-the-first-deploy)).
 - [ ] Add these job names to `requiredChecks` in the github-infrastructure repository: `Conform`, `lint:python`, `lint:notice`, `lint:yaml`, `lint:shell`, `lint:actions`, `lint:js`, `lint:markdown`, `test:python`, `test:lifecycle`, `test:js`, `Verify Home Assistant Configuration (stable, vie)`, `(beta, vie)` and `(dev, vie)`.
@@ -617,10 +617,7 @@ Home Assistant recreates its default `blueprints/script/homeassistant/confirmabl
 
 ## Rolling Back
 
-The repository on `main` before the merge has no `lifecycle/sync.sh`, while the new wrapper runs `exec bash <repo>/lifecycle/sync.sh "$@"`. A plain revert of the merge therefore breaks the nightly run (exit 127 under `set -eu`) and the init container, so the pod cannot start. Roll back in one of two ways:
-
-- Once the wrapper falls back to the old behavior when `lifecycle/sync.sh` is missing (outline in [Cluster Wrapper](README.md#cluster-wrapper)), revert the merge commit; a pod delete applies it.
-- Until then, either revert only the dashboard commits in a forward-fix commit that keeps `lifecycle/`, or revert the wrapper in the cluster apps repository first and the merge second; the forward fix is the default.
+The wrapper calls `lifecycle/sync.sh` without a fallback, so a tree without it breaks the nightly run (exit 127 under `set -eu`) and the init container. Never revert the merge alone. Roll back with a forward-fix commit that restores the previous dashboard files and keeps `lifecycle/`, or revert the wrapper in the cluster apps repository first and the merge second; the forward fix is the default.
 
 Entities that only the reverted version generated stay in the entity registry as orphans (for example `sensor.dashboard_*`); delete them under Settings, Entities. The safety sensors keep their unique IDs across versions.
 
@@ -658,7 +655,7 @@ Ideas and dropped items. Check here before proposing something; it may have been
 | Topic                                   | Status  | Notes                                                                                                                         |
 | --------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | Alert rules in the backend              | Planned | Move the registry rules to backend sensors together with notifications; this removes `registry.js` and its tests              |
-| Wrapper fallback for a rollback         | Planned | The wrapper falls back to the old steps when `lifecycle/sync.sh` is missing ([Rolling Back](#rolling-back))                   |
+| Wrapper fallback for a rollback         | Dropped | The wrapper has one path; the merge goes first and the rollback is a forward fix ([Rolling Back](#rolling-back))              |
 | Minimal native fallback dashboard       | Dropped | `home-basic` was planned; the rollback restores the old dashboard and the gate catches a broken module                        |
 | Mutation tests in CI                    | Dropped | Unit tests render an extended config instead (`test_views.py`)                                                                |
 | Sidebar contents for all users          | Parked  | Stored per user; no system setting. `custom-sidebar` would patch the frontend                                                 |
