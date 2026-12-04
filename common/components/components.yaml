@@ -27,8 +27,8 @@ components:
   - name: origami-weather
     # renovate: datasource=github-tags packageName=hazymorning/origami_weather versioning=loose
     target: www_components
-    version: V1.7
-    digest: 8e3dad88dd0364785cc7a5aa767b2397ab14619a
+    version: V1.7.1
+    digest: f3d42b905f80dd59c8bab760f1da028b200d4234
     kind: archive
     source: https://github.com/hazymorning/origami_weather/archive/refs/tags/{version}.tar.gz
     strip: 1
