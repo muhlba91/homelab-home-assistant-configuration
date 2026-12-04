@@ -5,6 +5,10 @@
     - trigger: state
       entity_id: alarm_control_panel.ring_control_panel
       to: "armed_home"
+      # the panel returns from unavailable at every start: no re-lock then
+      not_from:
+        - unavailable
+        - unknown
   conditions: []
   variables:
     lock_entity: lock.entrance_door_lock

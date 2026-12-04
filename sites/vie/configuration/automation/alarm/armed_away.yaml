@@ -5,6 +5,10 @@
     - trigger: state
       entity_id: alarm_control_panel.ring_control_panel
       to: "armed_away"
+      # the panel returns from unavailable at every start: no re-lock then
+      not_from:
+        - unavailable
+        - unknown
   conditions: []
   actions:
     - action: lock.lock

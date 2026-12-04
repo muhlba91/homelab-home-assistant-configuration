@@ -8,7 +8,7 @@ configuration over a network can get its corresponding source at the URL above.
 Derived work (committed)
 
 - Origami theme: scripts/dashboard/theme/origami.yaml is a one-time fork of
-  hazymorning/origami V3.0 (https://github.com/hazymorning/origami),
+  hazymorning/origami V3.1 (https://github.com/hazymorning/origami),
   AGPL-3.0. Its header lists the changes. Upstream is not tracked. The generated
   themes derive from this file.
 
@@ -17,9 +17,9 @@ Downloaded assets (not committed)
 The files below are downloaded at deploy time from the pinned versions in
 common/components/components.yaml. They are never committed to this repository.
 
-- Origami weather card: hazymorning/origami_weather V1.7,
+- Origami weather card: hazymorning/origami_weather V1.7.1,
   GPL-3.0 (https://github.com/hazymorning/origami_weather)
-- Origami dioramas (images): hazymorning/origami V3.0,
+- Origami dioramas (images): hazymorning/origami V3.1,
   AGPL-3.0 (https://github.com/hazymorning/origami)
 - Plotly graph card: dbuezas/lovelace-plotly-graph-card v4.0.2,
   MIT (https://github.com/dbuezas/lovelace-plotly-graph-card)

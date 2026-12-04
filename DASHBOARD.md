@@ -11,7 +11,6 @@ Origami is the name of the Home dashboard and of the theme it is built on; the d
 - [Config Reference](#config-reference)
 - [Recipes](#recipes)
 - [Checks and the Render Gate](#checks-and-the-render-gate)
-- [Before the First Deploy](#before-the-first-deploy)
 - [Deploying](#deploying)
 - [Rolling Back](#rolling-back)
 - [Known Pitfalls](#known-pitfalls)
@@ -30,8 +29,6 @@ mise exec -- python3 -I scripts/dashboard --site vie --out build/dashboard
 # writes only the generated backend package (packages/dashboard_backend.yaml)
 mise exec -- python3 -I scripts/dashboard --site vie --packages-out build/packages
 ```
-
-- Before finishing: `mise run check` and the render gate ([Checks and the Render Gate](#checks-and-the-render-gate)).
 
 ## How It Is Built
 
@@ -136,6 +133,7 @@ Each entry gives the decision and its reason, and what was rejected where altern
 - Dashboard-critical alerts never depend on backend list sensors: smoke, leak, alarm, doors, batteries, faults and maintenance come from live states in the registry. The list sensors are trigger-based and feed only the Tech Hub.
 - Low batteries come from the registry, not a sensor: the pill, the room pages, Attention and the Tech Hub need the same per-room, real-time list, and a second source could disagree. The old `sensor.house_battery_status` was removed.
 - Ignore rules live in the config, so a new orphan or flaky entity is one line, not a template edit. The safety sensors of `registry.safety` are always skipped by the unavailable list, because the registry already reports them as "no report".
+- The alarm automations `armed_away` and `armed_home` (`sites/vie/configuration/automation/alarm/`) trigger with `not_from: [unavailable, unknown]`, because the panel returns from `unavailable` at every Home Assistant start and a restart must not re-lock the door or close covers.
 - Safety sensors are state-based and react at once; the house sensor reads the three generated groups with `expand()` and reports "Safety groups missing" instead of "All clear" while a group is empty.
 - One alarm blueprint, `common/configuration/blueprints/automation/security/alarm.yaml`, with a `kind` input (`flood`, `smoke`); `automation/security/flood.yaml` covers both leak sensors (kitchen sink `ffs1`, utility room `ffs2`).
 - OIDC login (`packages/auth_oidc.yaml`) uses `require_existing_user: true`: SSO links to existing users and never creates one.
@@ -144,8 +142,8 @@ Each entry gives the decision and its reason, and what was rejected where altern
 
 The order of priority is Home Assistant core and its automations, then the startup path, then the nightly sync, then the dashboard. Dashboard breakage may last; breakage of the first three must not. The run-by-run behavior is under [Deploying](#deploying).
 
-- Stage, check, swap: `sync.sh` builds the whole tree in `.sync_staging`, runs `check_config` on it (Home Assistant can only check a complete config folder, so the live entries the tree does not manage are symlinked in) and only then renames the managed top-level entries into `/config`. A failed step or check leaves `/config` untouched. Rejected: swap, check, then restore a snapshot (a second copy of the config and a set of unconfirmed paths to keep), and `rm -rf` plus copy (a window with no config).
-- Default restart: a changed path outside the `NO_RESTART` list in `sync.sh` restarts Home Assistant; a missed reload is worse than an extra restart.
+- Stage, check, swap (steps in `README.md`, [Deploying in One Pass](README.md#deploying-in-one-pass)): Home Assistant can only check a complete config folder, so the check runs on the staged tree with the live entries it does not manage symlinked in, and a failed step or check leaves `/config` untouched. Rejected: swap, check, then restore a snapshot (a second copy of the config and a set of unconfirmed paths to keep), and `rm -rf` plus copy (a window with no config).
+- Default restart: a changed path outside the `NO_RESTART` list restarts Home Assistant; a missed reload is worse than an extra restart.
 - The marker `restart_needed` is written at the swap and deleted by `sync.sh started` when Home Assistant starts, so a restart that never happened is posted again by every later run.
 - REST, not a webhook: `shell_command` has a 60 s limit, so the nightly sync runs detached and talks to Home Assistant itself with a long-lived token (secret `sync_ha_token`): it sets `input_datetime.sync_last_result` and posts `homeassistant.restart`. Failures go straight to ntfy.
 - Watchdog on a helper: every run sets the helper, so a sync that never ran or could not report (no token, Home Assistant unreachable) shows as one alarm.
@@ -167,7 +165,7 @@ The order of priority is Home Assistant core and its automations, then the start
 - A render gate on every Home Assistant channel, because frontend and card upgrades are the main breakage risk and Renovate merges updates on a green gate ([Checks and the Render Gate](#checks-and-the-render-gate)).
 - pytest with pytest-playwright and the system Chrome: one language for the generator and its gate, and maintained runners, fixtures and failure screenshots instead of a hand-written harness. Rejected: `puppeteer-core` with a second dependency tree.
 - Node for the browser scripts: ESLint and the Node test runner for `js/`, and `mise run test:python`, which syntax-checks the generated JavaScript fields with Node.
-- mise as the single tool source: `mise.toml` pins the tools and defines every task, pre-commit hooks and workflows call the same tasks, and the Python pin follows the pod's Home Assistant image so tests run on the production version.
+- mise as the single tool source: `mise.toml` pins the tools and defines every task, pre-commit hooks and workflows call the same tasks.
 
 ## Config Reference
 
@@ -521,6 +519,7 @@ mise exec -- .ci/render/run.sh stable -k overview --tracing retain-on-failure
 - `[validate] ...`: an output rule broke, with file and line.
 - `check_config` output: a configuration error in the merged tree, often a secret or `!env_var` the `.ci/` fixtures lack.
 - pytest output: one `PASSED`, `FAILED`, `SKIPPED` or `ERROR` line per test, the assertion of each failure with its message, the 5 slowest steps and a summary, then the last 40 lines of the Home Assistant log. A console error fails the browser test at teardown (`ERROR at teardown`) and names the message and the script URL. `infrastructure failure: ...` names the request that failed during the onboarding.
+- `test_theme` failing on `dev` only with empty variables was a timing flake (5 s poll after the reload) that passed on a rerun: rerun once before investigating.
 - A failure on `beta` or `dev` only, with `stable` green and no related change in the branch, is an upstream Home Assistant or frontend change: adapt the dashboard so it works on the new version (and still on stable); never mute or loosen a check. A failure on every channel is a repository bug.
 
 ### Offline Partial Check
@@ -543,29 +542,15 @@ PYTHONPATH="$PWD/scripts" mise exec -- python3 -P .ci/render/assemble.py --repo 
 
 A scratch copy of the repository for experiments must leave out `gcp-*.json`, `local.env`, `sites/*/configuration/secrets.yaml` and `.git`.
 
-## Before the First Deploy
-
-The order and the reasons are in the [Runbook](README.md#runbook) of `README.md`.
-
-- [ ] Create the access token and store it as `sync_ha_token` in `sites/vie/configuration/secrets.enc.yaml`.
-- [ ] Back up the managed entries of `/config`.
-- [ ] Merge the branch by day.
-- [ ] Merge the cluster apps change right after ([Cluster Wrapper](README.md#cluster-wrapper)), then delete the pod and watch the init containers.
-- [ ] Run the first deploy by hand the same day, before 00:01:10; if the pod started after the merge, the startup path already deployed: check `check_config.log` in the state folder instead.
-- [ ] Remove the orphans ([Orphans After the First Deploy](#orphans-after-the-first-deploy)).
-- [ ] Add these job names to `requiredChecks` in the github-infrastructure repository: `Conform`, `lint:python`, `lint:notice`, `lint:yaml`, `lint:shell`, `lint:actions`, `lint:js`, `lint:markdown`, `test:python`, `test:lifecycle`, `test:js`, `Verify Home Assistant Configuration (stable, vie)`, `(beta, vie)` and `(dev, vie)`.
-
 ## Deploying
 
 Merging to `main` is the deploy. git-sync (a sidecar in the pod that pulls the repository) follows `main`; when it pulls is set in the cluster apps repository, not here. The nightly run applies whatever git-sync has pulled by then; a branch push or a draft PR never reaches the pod. Times are Home Assistant's, Europe/Vienna.
 
 ### Nightly Run
 
-At 00:01:10 the automation `System: Sync Configuration Start` runs `shell_command.sync_configuration`, which starts `/bin/sh /scripts/sync_configuration.sh run` detached. The wrapper (cluster apps repository) decrypts the secrets and calls `lifecycle/sync.sh run`. The steps (stage, compare, check, swap, marker) and the env variables are under "Deploying in One Pass" in `README.md`; the output is `sync.log` in the state folder. The pod start runs `sync.sh true` in the init container: the same deploy without REST calls, always exit 0.
+At 00:01:10 the automation `System: Sync Configuration Start` runs `shell_command.sync_configuration`, which starts `/bin/sh /scripts/sync_configuration.sh run` detached. The wrapper (cluster apps repository) decrypts the secrets and calls `lifecycle/sync.sh run`. The steps (stage, compare, check, swap, marker), the `NO_RESTART` list and the env variables are under [Deploying in One Pass](README.md#deploying-in-one-pass) in `README.md`; the output is `sync.log` in the state folder. The pod start runs `sync.sh true` in the init container: the same deploy without REST calls, always exit 0.
 
-A changed path restarts Home Assistant unless it matches `NO_RESTART` in `sync.sh`: `dashboard_generated/dashboards/*`, `.gitkeep`, `*/.gitkeep` and `secrets.enc.yaml`. Everything else restarts: other generated files (themes, modules), packages, automations, `custom_components/`, `www/` and `configuration.yaml`. A restart is one POST of `homeassistant.restart` with the token; Home Assistant refuses it on an invalid config, and the failure notice follows.
-
-- `run` always sets `input_datetime.sync_last_result` first, then restarts if `restart_needed` exists, so a failed post is retried by the next run.
+- `run` always sets `input_datetime.sync_last_result` first, then restarts if `restart_needed` exists, so a failed post is retried by the next run; the restart is one POST of `homeassistant.restart` with the token, Home Assistant refuses it on an invalid config, and the failure notice follows.
 - Without the token (secret `sync_ha_token`, or `SYNC_HA_TOKEN`), `run` logs the error and, when a restart is due, notifies to restart by hand.
 - A usage error of `sync.sh` exits 2 and prints the usage; `true` ignores extra arguments with a warning.
 
@@ -582,7 +567,7 @@ Both shell commands call the wrapper through `/bin/sh /scripts/sync_configuratio
 - The notice holds at most 3 problem lines of the log: lines with `Authorization`, `Bearer` followed by a space, or `://user:pass@` are dropped, each line is cut at the first whitespace-delimited `got` (case-insensitive, the value voluptuous prints), the text after `password`, `token`, `secret` or `key` followed by `=` or `:` is redacted, and each line is cut to 160 characters.
 - The default command runs under `timeout -k 10 <CHECK_CONFIG_TIMEOUT>` (default 180 s); exit codes 124, 137 and 143 read as "timed out or was killed". A timeout leaves the live tree untouched, so a change cannot deploy until the check finishes in time.
 - `prepare.sh` runs under `timeout -k 10 <PREPARE_TIMEOUT>`, so a blackholed network cannot stall the start.
-- Known gaps: components are installed live before the check, so a failed check does not undo a component update (a failed download or digest keeps the old version); a component-only change with a failed check gets no restart; a crash in the middle of the swap leaves a mixed tree until the next run, which puts the aside entries back first.
+- Accepted gaps: components are installed live before the check, so a failed check does not undo a component update (a failed download or digest keeps the old version); a component-only change with a failed check gets no restart; a crash in the middle of the swap leaves a mixed tree until the next run, which puts the aside entries back first.
 
 ### State Files
 
@@ -598,26 +583,11 @@ This needs the owner's approval for that action (`AGENTS.md`). After git-sync ha
 kubectl exec <pod> -c home-assistant -- /bin/sh /scripts/sync_configuration.sh run
 ```
 
-If no restart follows, read `sync.log` and `check_config.log`. The first deploy follows the [Runbook](README.md#runbook) in `README.md`.
-
-### Orphans After the First Deploy
-
-The old lifecycle (`configuration.sh` and `prepare.sh`, one combined hash, `rm -rf` plus copy per top-level entry) left no manifest. The first deploy replaces each top-level entry that the new tree still has as a whole, so deleted files inside them, such as `template/safety_status.yaml`, `template/dashboard_status.yaml`, the removed blueprints and the old `lovelace/` files, cannot load again. Only whole entries that the new `configuration.yaml` never includes stay, plus old downloads: `dashboards/`, `frontend/`, `group/` (with `group/safety.yaml`; nothing includes the folder), `influxdb/`, `ui-lovelace.yaml`, `ui-lovelace-playground.yaml`, `www/community/` (vacuum-card, button-card, ha-sankey-chart, mushroom, apexcharts-card, bubble-card, modern-circular-gauge, advanced-camera-card; nothing loads them, since the module list is generated and `resource_mode` is `yaml`, but vacuum-card must never load) and the folder of the beecho01/material-symbols integration in `custom_components/` (its name is not in this repository; look it up on the pod).
-
-The owner approves each deletion:
-
-```bash
-# owner approves each deletion; run inside the Home Assistant container
-rm -rf /config/dashboards /config/frontend /config/group /config/influxdb
-rm -f /config/ui-lovelace.yaml /config/ui-lovelace-playground.yaml
-rm -rf /config/www/community
-```
-
-Home Assistant recreates its default `blueprints/script/homeassistant/confirmable_notification.yaml` after a deploy replaced `blueprints/`; that churn is harmless.
+If no restart follows, read `sync.log` and `check_config.log`.
 
 ## Rolling Back
 
-The wrapper calls `lifecycle/sync.sh` without a fallback, so a tree without it breaks the nightly run (exit 127 under `set -eu`) and the init container. Never revert the merge alone. Roll back with a forward-fix commit that restores the previous dashboard files and keeps `lifecycle/`, or revert the wrapper in the cluster apps repository first and the merge second; the forward fix is the default.
+The wrapper calls `lifecycle/sync.sh` without a fallback, so a tree without it breaks the nightly run (exit 127 under `set -eu`) and the init container. Never revert the merge or the wrapper alone. Roll back with a forward-fix commit that restores the previous dashboard files and keeps `lifecycle/`.
 
 Entities that only the reverted version generated stay in the entity registry as orphans (for example `sensor.dashboard_*`); delete them under Settings, Entities. The safety sensors keep their unique IDs across versions.
 
@@ -625,38 +595,36 @@ If Home Assistant is down or in recovery mode: fix forward as above, then delete
 
 ## Known Pitfalls
 
-| Symptom                                                 | Cause                                                                                                                        | Fix                                                                                                                   |
-| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| No dashboard loads at all, not even the default         | A card registers a frontend element twice (`vacuum-card`)                                                                    | Remove it from `components.yaml`; add cards one at a time                                                             |
-| The render stops with "invalid config"                  | A typo or missing entry in `config.yaml`                                                                                     | Each listed problem names its YAML path                                                                               |
-| A card shows "Custom element doesn't exist"             | A module failed to load or was omitted                                                                                       | Check the generator warnings and `components.yaml`; the gate fails on it                                              |
-| A tablet shows the old dashboard                        | It has not checked the version yet                                                                                           | Reload once; it checks again when shown after 10 minutes                                                              |
-| A renamed entity shows "no report" or an empty value    | The config still names the old ID; the gate cannot see it                                                                    | Search the repository for the old ID; the Tech Hub lists missing entities                                             |
-| A room or the house reports "Safety groups missing"     | A generated group is empty or the package did not load                                                                       | Check `packages/dashboard_backend.yaml` and the group reload                                                          |
-| A JavaScript field breaks after a script change         | A missing semicolon between concatenated files, or `]]]`                                                                     | Run `mise run lint:js`; `boot.py` refuses `]]]`                                                                       |
-| "Status check incomplete" on every page                 | A registry rule throws (often a changed state shape)                                                                         | The browser console names the rule; the gate fails on it too                                                          |
-| New template entities never appear                      | `template:` included with `!include_dir_merge_named`                                                                         | Template files are lists: keep `!include_dir_merge_list`                                                              |
-| `lovelace: mode: yaml` has no effect                    | Removed in Home Assistant 2026.8                                                                                             | Register dashboards under `dashboards:`; the key `lovelace` replaces the Overview                                     |
-| "Template loop detected", state and attributes disagree | A state-based template iterates its own domain                                                                               | Make it trigger-based                                                                                                 |
-| A value lags one update behind                          | The template reads `this`                                                                                                    | Compute every field from live states                                                                                  |
-| Today values `unknown` after deploying                  | New utility meters have no reading yet                                                                                       | Display sensors count unknown as 0; `utility_meter.calibrate` once                                                    |
-| `as_timestamp got invalid input 'None'`                 | A sun attribute is missing at startup                                                                                        | Pass a default: `as_timestamp(value, none)`                                                                           |
-| A notification is sent twice                            | A state trigger fires on every transition into the state                                                                     | `to` plus `not_from`; make the template sensor unavailable with its source                                            |
-| A device is listed as unavailable that is no problem    | A flaky diagnostic entity or an orphaned registry entry                                                                      | Add it to `ignore.entities` or a pattern                                                                              |
-| The gate stops with "no entry for domain"               | A configured entity of a domain the CI fixture lacks                                                                         | Add the domain to `.ci/render/fixtures/attributes.yaml`                                                               |
-| The gate stops with "no entry in fixtures/quiet.yaml"   | A new entity under `registry.pill`, `ups`, `washer` or `inverter`                                                            | Add its quiet state to `.ci/render/fixtures/quiet.yaml`                                                               |
-| The gate stops with `list_sensors.<role> ... ignore`    | An `ignore` rule changed, so a seeded entity no longer fits its role                                                         | Change the entity under `list_sensors` in `attributes.yaml` or the rule                                               |
-| The Watchdog alarms although the sync ran               | The secret `sync_ha_token` is missing or revoked, so the helper was not set; or the helper is missing; or the wrapper failed | Read `sync.log`; on the first night it alarms only if the nightly run failed or never ran, and then the alarm is real |
+| Symptom                                                 | Cause                                                                                                                        | Fix                                                                                                                                       |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| No dashboard loads at all, not even the default         | A card registers a frontend element twice (`vacuum-card`)                                                                    | Remove it from `components.yaml`; add cards one at a time                                                                                 |
+| The render stops with "invalid config"                  | A typo or missing entry in `config.yaml`                                                                                     | Each listed problem names its YAML path                                                                                                   |
+| A card shows "Custom element doesn't exist"             | A module failed to load or was omitted                                                                                       | Check the generator warnings and `components.yaml`; the gate fails on it                                                                  |
+| A tablet shows the old dashboard                        | It has not checked the version yet                                                                                           | Reload once; it checks again when shown after 10 minutes                                                                                  |
+| A renamed entity shows "no report" or an empty value    | The config still names the old ID; the gate cannot see it                                                                    | Search the repository for the old ID; the Tech Hub lists missing entities                                                                 |
+| A room or the house reports "Safety groups missing"     | A generated group is empty or the package did not load                                                                       | Check `packages/dashboard_backend.yaml` and the group reload                                                                              |
+| A JavaScript field breaks after a script change         | A missing semicolon between concatenated files, or `]]]`                                                                     | Run `mise run lint:js`; `boot.py` refuses `]]]`                                                                                           |
+| "Status check incomplete" on every page                 | A registry rule throws (often a changed state shape)                                                                         | The browser console names the rule; the gate fails on it too                                                                              |
+| New template entities never appear                      | `template:` included with `!include_dir_merge_named`                                                                         | Template files are lists: keep `!include_dir_merge_list`                                                                                  |
+| `lovelace: mode: yaml` has no effect                    | Removed in Home Assistant 2026.8                                                                                             | Register dashboards under `dashboards:`; the key `lovelace` replaces the Overview                                                         |
+| "Template loop detected", state and attributes disagree | A state-based template iterates its own domain                                                                               | Make it trigger-based                                                                                                                     |
+| A value lags one update behind                          | The template reads `this`                                                                                                    | Compute every field from live states                                                                                                      |
+| Today values `unknown` after deploying                  | New utility meters have no reading yet                                                                                       | Display sensors count unknown as 0; `utility_meter.calibrate` once                                                                        |
+| `as_timestamp got invalid input 'None'`                 | A sun attribute is missing at startup                                                                                        | Pass a default: `as_timestamp(value, none)`                                                                                               |
+| A notification is sent twice                            | A state trigger fires on every transition into the state                                                                     | `to` plus `not_from`; make the template sensor unavailable with its source                                                                |
+| A device is listed as unavailable that is no problem    | A flaky diagnostic entity or an orphaned registry entry                                                                      | Add it to `ignore.entities` or a pattern                                                                                                  |
+| The gate stops with "no entry for domain"               | A configured entity of a domain the CI fixture lacks                                                                         | Add the domain to `.ci/render/fixtures/attributes.yaml`                                                                                   |
+| The gate stops with "no entry in fixtures/quiet.yaml"   | A new entity under `registry.pill`, `ups`, `washer` or `inverter`                                                            | Add its quiet state to `.ci/render/fixtures/quiet.yaml`                                                                                   |
+| The gate stops with `list_sensors.<role> ... ignore`    | An `ignore` rule changed, so a seeded entity no longer fits its role                                                         | Change the entity under `list_sensors` in `attributes.yaml` or the rule                                                                   |
+| The Watchdog alarms although the sync ran               | The secret `sync_ha_token` is missing or revoked, so the helper was not set; or the helper is missing; or the wrapper failed | Read `sync.log` and [Sync Token](README.md#sync-token); it alarms only if the nightly run failed or never ran, and then the alarm is real |
 
 ## Open Topics
 
-Ideas and dropped items. Check here before proposing something; it may have been decided.
+Open ideas. Check here and under Design Decisions before proposing something; it may have been decided.
 
 | Topic                                   | Status  | Notes                                                                                                                         |
 | --------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | Alert rules in the backend              | Planned | Move the registry rules to backend sensors together with notifications; this removes `registry.js` and its tests              |
-| Minimal native fallback dashboard       | Dropped | `home-basic` was planned; the rollback restores the old dashboard and the gate catches a broken module                        |
-| Mutation tests in CI                    | Dropped | Unit tests render an extended config instead (`test_views.py`)                                                                |
 | Sidebar contents for all users          | Parked  | Stored per user; no system setting. `custom-sidebar` would patch the frontend                                                 |
 | `utility_meter/` include folder         | Future  | Worth it beyond the three energy meters                                                                                       |
 | Start presence simulation automatically | Idea    | Turn it on when armed away, off when disarmed                                                                                 |
