@@ -37,6 +37,14 @@ test("a silent safety sensor is listed and counted with the other items", () => 
   assert.match(a.lists(), /Safety sensors not reporting/);
 });
 
+test("a failing registry rule is listed and the page never claims an all-clear", () => {
+  const { R, ui } = build(QUIET());
+  const boom = [["boom", () => { throw new Error("rule broke"); }]];
+  const a = createAttention({ ...R, issStatus: () => R.issStatus(boom) }, ui, CONFIG)();
+  assert.match(a.lists(), /Maintenance/);
+  assert.doesNotMatch(a.lists(), /Everything is in order/);
+});
+
 test("while a critical event is active the lists carry one calm line and the headline is the event", () => {
   const s = QUIET();
   s["alarm_control_panel.ring_control_panel"] = st("triggered");
