@@ -1,0 +1,6 @@
+[global]
+# one paragraph per line, without hard wraps, so the line length is not checked
+# MD057 (relative link target exists) is not part of markdownlint and stays off
+disable = ["MD013", "MD057"]
+# LICENSE.md is the vendored AGPL text
+exclude = ["LICENSE.md"]

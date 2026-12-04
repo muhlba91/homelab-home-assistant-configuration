@@ -185,7 +185,7 @@ A restore brings the sync token back with `.storage/` ([Sync Token](#sync-token)
 
 ## Development
 
-Tool versions (Python, Node, sops, shellcheck, ruff, actionlint, markdownlint-cli2) are managed with mise. Set up once (needs network), then run the checks:
+Tool versions (Python, Node, sops, shellcheck, ruff, actionlint, rumdl) are managed with mise. Set up once (needs network), then run the checks:
 
 ```bash
 # trust the config and install the pinned tools

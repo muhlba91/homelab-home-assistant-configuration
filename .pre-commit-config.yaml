@@ -43,8 +43,8 @@ repos:
         language: system
         types: [shell]
         pass_filenames: false
-      - id: markdownlint-cli2
-        name: markdownlint-cli2
+      - id: rumdl
+        name: rumdl
         entry: mise run lint:markdown
         language: system
         types: [markdown]

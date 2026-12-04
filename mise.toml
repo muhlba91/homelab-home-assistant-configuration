@@ -12,7 +12,7 @@ sops = "3.13.3"
 shellcheck = "0.12.0"
 ruff = "0.17.6"
 actionlint = "1.7.12"
-"npm:markdownlint-cli2" = "0.24.2"
+rumdl = "0.3.10"
 
 [env]
 _.python.venv = { path = ".venv", create = true }
@@ -64,8 +64,8 @@ depends = ["install:js"]
 run = ["yarn lint"]
 
 [tasks."lint:markdown"]
-description = "markdownlint on the documentation"
-run = ["git ls-files -z '*.md' | xargs -0 markdownlint-cli2"]
+description = "rumdl on the documentation"
+run = ["git ls-files -z '*.md' | xargs -0 rumdl check"]
 
 [tasks.lint]
 description = "all linters"

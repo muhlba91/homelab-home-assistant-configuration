@@ -33,6 +33,7 @@ yarn-error.log*
 __pycache__/
 *.py[cod]
 .ruff_cache/
+.rumdl_cache/
 .venv/
 .python-version
 
