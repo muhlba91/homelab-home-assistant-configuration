@@ -25,7 +25,7 @@ function build() {
 
 function build_packages() {
   mkdir -p "${OUT_PATH}/packages" || return 1
-  timeout "${GENERATOR_TIMEOUT}" "${PYTHON}" -I "${SOURCE_PATH}/scripts/dashboard" --site "${SITE}" \
+  timeout "${GENERATOR_TIMEOUT}" "${PYTHON}" -I -B "${SOURCE_PATH}/scripts/dashboard" --site "${SITE}" \
     --packages-out "${OUT_PATH}/packages" 9>&-
 }
 #endregion
