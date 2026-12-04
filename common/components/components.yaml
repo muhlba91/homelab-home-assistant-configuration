@@ -60,8 +60,8 @@ components:
   - name: origami-dioramas
     # renovate: datasource=github-tags packageName=hazymorning/origami versioning=loose
     target: www_components
-    version: V3.0
-    digest: 8b2b0ece670a98bf9123871aa4e88cecfd0060ba
+    version: V3.1
+    digest: 0861e6615f4863b5f876e4993d9736b7f746b8c3
     kind: archive
     source: https://github.com/hazymorning/origami/archive/refs/tags/{version}.tar.gz
     strip: 1
