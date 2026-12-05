@@ -302,7 +302,7 @@ def test_theme(dash: Browser, name: str) -> None:
         dash.theme(name, dark)
         dash.reload()
         resolved: list[list[str]] = []
-        for _ in range(10):
+        for _ in range(40):
             time.sleep(0.5)
             resolved = page.evaluate(VARIABLES, variables)
             if all(value for _, value in resolved):

@@ -519,7 +519,7 @@ mise exec -- .ci/render/run.sh stable -k overview --tracing retain-on-failure
 - `[validate] ...`: an output rule broke, with file and line.
 - `check_config` output: a configuration error in the merged tree, often a secret or `!env_var` the `.ci/` fixtures lack.
 - pytest output: one `PASSED`, `FAILED`, `SKIPPED` or `ERROR` line per test, the assertion of each failure with its message, the 5 slowest steps and a summary, then the last 40 lines of the Home Assistant log. A console error fails the browser test at teardown (`ERROR at teardown`) and names the message and the script URL. `infrastructure failure: ...` names the request that failed during the onboarding.
-- `test_theme` failing on `dev` only with empty variables was a timing flake (5 s poll after the reload) that passed on a rerun: rerun once before investigating.
+- `test_theme` failing with empty variables was a timing flake on a slow runner (the poll after the reload now waits 20 s); a failure now means the theme did not load.
 - A failure on `beta` or `dev` only, with `stable` green and no related change in the branch, is an upstream Home Assistant or frontend change: adapt the dashboard so it works on the new version (and still on stable); never mute or loosen a check. A failure on every channel is a repository bug.
 
 ### Offline Partial Check
