@@ -33,6 +33,8 @@ ignore:
     - sensor.energy_meter_tqo
   platforms:
     - mobile_app
+    # the projector is off most of the time
+    - androidtv_remote
   # entity IDs matching one of these expressions from the start
   patterns:
     # the ESPHome multisensor, about 84 entities
