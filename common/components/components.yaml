@@ -40,7 +40,7 @@ components:
   - name: montserrat
     # renovate: datasource=npm packageName=@fontsource-variable/montserrat
     target: www_components
-    version: 5.3.0
+    version: 5.3.1
     kind: archive
     source: https://registry.npmjs.org/@fontsource-variable/montserrat/-/montserrat-{version}.tgz
     registry: https://registry.npmjs.org/@fontsource-variable/montserrat/{version}
