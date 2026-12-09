@@ -79,6 +79,7 @@ The template entities behind the dashboard: the ones the generator writes into `
 | finished  | End                                                                                               |
 | idle      | Anything else, including a new value after an integration update                                  |
 
+- `overview` (attribute of `sensor.washing_machine_status`) is the text of the pill, the popup and the washer tile: "Washing · 11 min left · done at 17:40 · 40 °C". The remaining time appears only while the machine reports one, and not in the error phase.
 - The phase sensor is unavailable while the integration is, so a recovery does not look like a new cycle to the notifications (`not_from: unavailable`).
 - The end time is recalculated only when the remaining time or the phase changes: it stays steady during the countdown and follows the machine's re-estimates.
 - Settings are shown only while a cycle is active; course and doses keep the last run's values.

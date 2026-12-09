@@ -58,12 +58,15 @@ const ALL = () => Object.assign(BASE(), {
 });
 
 test("critical and high items lead, in the same order every time, also inside a tab and when a rule adds one last", () => {
-  const R = build(ALL()).issStatus(); assert.equal(R.ok, true);
-  const lv = levels(R); const rank = { critical: 0, high: 1, warn: 2, info: 3, presence: 4 };
+  const api0 = build(ALL()); const R = api0.issStatus(); assert.equal(R.ok, true);
+  const lv = levels(R); const rank = { critical: 0, info: 1, presence: 1, high: 2, warn: 3 };
   for (let i = 1; i < lv.length; i++) assert.ok(rank[lv[i - 1]] <= rank[lv[i]], "order broken at " + i + ": " + lv.join(","));
   const kinds = R.list.map((i) => i.kind);
   for (const k of ["alarm", "smoke", "leak"]) assert.ok(kinds.indexOf(k) < kinds.indexOf("battery"), k + " before battery");
   assert.deepEqual(lv.slice(0, 3), ["critical", "critical", "critical"]);
+  assert.deepEqual(kinds.slice(3, 5), ["washer", "presence"], "washer and presence share one tier right after the critical rows");
+  assert.ok(kinds.indexOf("presence") < kinds.indexOf("noreport") && kinds.indexOf("presence") < kinds.indexOf("doors"), "before high and warn");
+  assert.ok(!api0.issHl(R, null).some((i) => i.kind === "washer" || i.kind === "presence") && api0.issHl(R, null).length, "the headline ignores them");
   assert.ok(kinds.indexOf("noreport") < kinds.indexOf("doors") && kinds.indexOf("ups") < kinds.indexOf("doors"), "no report and UPS lead the warnings");
   assert.deepEqual(build(ALL()).issStatus().list.map((i) => i.title + i.entity), R.list.map((i) => i.title + i.entity));
   const late = build(ALL()).issues([["late", (add) => add({ level: "critical", scope: "global", icon: "x", title: "Late critical", entity: "x.y" })]]);

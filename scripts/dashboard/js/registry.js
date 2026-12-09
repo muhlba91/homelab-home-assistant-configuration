@@ -99,7 +99,8 @@ function createRegistry(config, env) {
     batteryLists.set(states, {hass, list});
     return list;
   };
-  const SR_LEVEL = {critical: 0, high: 1, warn: 2, info: 3, presence: 4};
+  /* info (washer) and presence share tier 1: after the critical rows, before high and warn */
+  const SR_LEVEL = {critical: 0, info: 1, presence: 1, high: 2, warn: 3};
   const rowName = (name, dev) => name + '<span class="srdev" style="color:var(--secondary-text-color);font-weight:400"> · ' + dev + '</span>';
   /* the hazard sensors of one kind: the pill group members plus every configured safety sensor of that kind, each once, only while on */
   const hazards = (groupEntity, kind) => {
@@ -237,7 +238,7 @@ function createRegistry(config, env) {
     ['presence', (add) => {
       if (S(SC.presence) === 'on') {
         add({level: 'presence', scope: 'home', icon: 'mdi:account-clock', title: W.presence_title, sub: W.presence_sub, entity: SC.presence,
-          tap: {a: 'toggle'}, col: '--purple-color'});
+          tap: {a: 'off'}, col: '--purple-color'});
       }
     }],
     ['inverter', (add) => {
@@ -306,7 +307,7 @@ function createRegistry(config, env) {
   /* headline list: visible, no info rows, none flagged hl false; the tech page counts only its own rules and the UPS */
   const issHl = (R, tab) => issVis(R, tab).filter((i) => {
     const own = tab !== SC.tabs.tech || i.scope === 'tech' || i.room === SC.tabs.tech || i.kind === 'registry';
-    return i.hl && SR_LEVEL[i.level] <= 2 && own;
+    return i.hl && SR_LEVEL[i.level] !== SR_LEVEL.info && own;
   });
   const issTtl = (i, mown) => {
     const show = i.room && !i.bare && (i.crit || (i.room !== mown && !(i.also || []).includes(mown)));

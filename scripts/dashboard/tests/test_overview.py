@@ -53,6 +53,15 @@ class TestOverview(unittest.TestCase):
         self.assertEqual(weather["weather_image_path_dark"], f"{DIORAMA_URL}/dark/")
 
 
+class TestWasherTile(unittest.TestCase):
+    def test_the_washer_tile_shows_only_while_the_washer_is_active(self):
+        washer = CONFIG["registry"]["washer"]
+        tile = next(c for c in cards(build()) if c.get("card", {}).get("name") == "Washing machine")
+        self.assertEqual(tile["conditions"], [{"condition": "state", "entity": washer["active"], "state": "on"}])
+        self.assertEqual(tile["card"]["entity"], washer["status"])
+        self.assertEqual(tile["card"]["state_content"], ["overview"])
+
+
 class TestPowerTile(unittest.TestCase):
     def test_the_power_tile_opens_the_generated_energy_view(self):
         tile = next(

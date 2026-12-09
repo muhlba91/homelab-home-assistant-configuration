@@ -195,7 +195,7 @@ def room_card(room: dict, columns: int) -> dict:
 
 
 def house_section(config: dict) -> dict:
-    """Return the section with the presence tile, the House table and the energy link.
+    """Return the section with the presence and washer tiles, the House table and the energy link.
 
     config: a validated config
     """
@@ -216,6 +216,20 @@ def house_section(config: dict) -> dict:
             "grid_options": {"columns": "full"},
         },
     }
+    washer = config["registry"]["washer"]
+    device = next(d for r in config["rooms"] for d in r.get("devices", []) if d["kind"] == "washer")
+    washing = {
+        "type": "conditional",
+        "conditions": [{"condition": "state", "entity": washer["active"], "state": "on"}],
+        "card": {
+            "type": "tile",
+            "entity": washer["status"],
+            "name": "Washing machine",
+            "color": device["color"],
+            "state_content": ["overview"],
+            "grid_options": {"columns": "full"},
+        },
+    }
     power = tile(
         "Power now",
         f"return ui.gridBalance({json.dumps(imported)}, {json.dumps(exported)});",
@@ -232,6 +246,7 @@ def house_section(config: dict) -> dict:
         "theme": section_theme_name("group"),
         "cards": [
             conditional,
+            washing,
             heading("Home"),
             table(HOUSE_TABLE),
             power,

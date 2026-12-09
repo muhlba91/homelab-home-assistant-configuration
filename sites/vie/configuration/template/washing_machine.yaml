@@ -54,12 +54,13 @@
           {%- set t = states('sensor.lg_washer_temperature') -%}
           {%- set spin = states('sensor.lg_washer_spin') -%}
           {%- set r = states('sensor.lg_washer_remaining_time') -%}
+          {%- set left = ' · ' ~ (r | int) ~ ' min left' if r | is_number and r | int > 0 else '' -%}
           {%- if phase == 'error' -%}
           {%- set parts = parts + [states('sensor.lg_washer_error_message') if states('sensor.lg_washer_error_message') not in ['OK', 'unknown', 'unavailable'] else 'Error'] -%}
           {%- elif phase == 'paused' -%}
-          {%- set parts = parts + ['Paused' ~ (' · ' ~ (r | int) ~ ' min left' if r | is_number and r | int > 0 else '')] -%}
+          {%- set parts = parts + ['Paused' ~ left] -%}
           {%- else -%}
-          {%- set parts = parts + [states('sensor.lg_washer_status')] -%}
+          {%- set parts = parts + [states('sensor.lg_washer_status') ~ left] -%}
           {%- if end is not none -%}{%- set parts = parts + ['done at ' ~ (end | timestamp_custom('%H:%M'))] -%}{%- endif -%}
           {%- endif -%}
           {%- if t not in ['Not selected', 'unknown', 'unavailable'] -%}{%- set parts = parts + [t] -%}{%- endif -%}

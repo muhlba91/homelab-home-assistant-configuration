@@ -58,6 +58,21 @@ RECT_OF = """
   return { x: box.x + box.width / 2, y: box.y + box.height / 2, display: getComputedStyle(element).display };
 }
 """
+VISIBLE = """
+(query) => {
+  const text = (node) => (node.nodeType === 3 ? node.textContent : [...(node.shadowRoot ? [node.shadowRoot] : []), ...node.childNodes].map(text).join(" "));
+  const all = (root) => [...root.querySelectorAll(query), ...[...root.querySelectorAll("*")].flatMap((node) => (node.shadowRoot ? all(node.shadowRoot) : []))];
+  return all(document)
+    .filter((element) => element.getClientRects().length > 0)
+    .map((element) => {
+      const box = element.getBoundingClientRect();
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2, text: text(element).replace(/\\s+/g, " ").trim() };
+    });
+}
+"""
+CONFIGURED = """
+() => ({ washer: window.Origami.config.washer, presence: window.Origami.config.presence, words: window.Origami.config.words })
+"""
 LINKS = """
 () => {
   const found = [];
@@ -268,6 +283,150 @@ def test_overview_alarm(dash: Browser, drive) -> None:
 
     drive(alarm, "disarmed")
     assert empty in dash.wait_for(re.escape(empty), 15), "headline is quiet again after the alarm"
+
+
+def until(check, seconds: float = 10):
+    """Return the first truthy result of a check, or the last falsy one after the wait.
+
+    check: a function without arguments
+    seconds: how long to wait
+    """
+    end = time.monotonic() + seconds
+    result = check()
+    while not result and time.monotonic() < end:
+        time.sleep(0.3)
+        result = check()
+    return result
+
+
+def pill_of(dash: Browser) -> dict:
+    """Return the visible pill (centre and text), or an empty dict.
+
+    dash: the browser page
+    """
+    found = dash.page.evaluate(VISIBLE, "[data-pop-wrap] > div:first-child")
+    return found[0] if found else {}
+
+
+def popup_rows(dash: Browser) -> list[str]:
+    """Return the texts of the rows of the open popup, none while it is closed.
+
+    dash: the browser page
+    """
+    return [row["text"] for row in dash.page.evaluate(VISIBLE, "[data-pop] > div:last-child > div")]
+
+
+def open_popup(dash: Browser, touch: bool) -> list[str]:
+    """Press the pill and return the rows of the popup once it is open.
+
+    dash: the browser page
+    touch: true to tap, false to click with the mouse
+    """
+    pill = until(lambda: pill_of(dash))
+    assert pill, "the pill is drawn"
+    if touch:
+        dash.page.touchscreen.tap(pill["x"], pill["y"])
+    else:
+        dash.page.mouse.click(pill["x"], pill["y"])
+    rows = until(lambda: popup_rows(dash))
+    assert rows, "the popup opens on a press of the pill"
+    return rows
+
+
+def close_popup(dash: Browser, touch: bool) -> None:
+    """Press outside the pill and wait until the popup is hidden.
+
+    dash: the browser page
+    touch: true to tap, false to click with the mouse
+    """
+    height = dash.page.viewport_size["height"]
+    if touch:
+        dash.page.touchscreen.tap(5, height - 5)
+    else:
+        dash.page.mouse.click(5, height - 5)
+    assert until(lambda: not popup_rows(dash)), "the popup closes on a press outside"
+
+
+PHONE = pytest.mark.browser_context_args(has_touch=True, is_mobile=True, viewport={"width": 390, "height": 844})
+
+
+@pytest.mark.parametrize("touch", [pytest.param(False, id="mouse"), pytest.param(True, id="touch", marks=PHONE)])
+def test_overview_popup(dash: Browser, drive, touch: bool) -> None:
+    """A press on the pill opens the popup with the alert and a press outside closes it.
+
+    A touch needs its own context: button-card cancels the click that follows a touch, so an inline onclick never fires.
+
+    dash: the browser page
+    drive: sets a state and puts the plan state back after the test
+    touch: true to tap on a phone, false to click with the mouse
+    """
+    open_overview(dash)
+    published = dash.page.evaluate(PUBLISHED)
+    drive(published["alarm"], "triggered")
+    assert until(lambda: published["title"] in pill_of(dash).get("text", "")), "the pill names the alarm"
+    assert any(published["title"] in row for row in open_popup(dash, touch)), "the popup lists the alarm"
+    close_popup(dash, touch)
+
+
+def test_overview_washer(dash: Browser, drive) -> None:
+    """A running washer leads the pill and has its tile; an alarm takes the pill and the popup keeps the washer.
+
+    dash: the browser page
+    drive: sets a state and puts the plan state back after the test
+    """
+    page = dash.page
+    open_overview(dash)
+    published = page.evaluate(PUBLISHED)
+    configured = page.evaluate(CONFIGURED)
+    title = configured["words"]["washer_title"]
+
+    def tiles() -> list[dict]:
+        return [tile for tile in page.evaluate(VISIBLE, "hui-tile-card") if title in tile["text"]]
+
+    assert not tiles(), "no washer tile while the washer is idle"
+    drive(configured["washer"]["active"], "on")
+    assert until(lambda: title in pill_of(dash).get("text", "")), "the washer leads the pill when nothing is critical"
+    assert until(tiles), "the washer tile shows while the washer runs"
+    assert any(title in row for row in open_popup(dash, touch=False)), "the popup lists the washer"
+    close_popup(dash, touch=False)
+
+    drive(published["alarm"], "triggered")
+    assert until(lambda: published["title"] in pill_of(dash).get("text", "")), "the alarm takes the pill"
+    assert title not in pill_of(dash)["text"], "the washer leaves the pill"
+    rows = open_popup(dash, touch=False)
+    assert any(published["title"] in row for row in rows[:1]), "the alarm is the first row"
+    assert any(title in row for row in rows), "the popup keeps the washer"
+
+    drive(published["alarm"], "disarmed")
+    drive(configured["washer"]["active"], "off")
+    assert until(lambda: not tiles()), "the washer tile is gone once the washer is idle"
+
+
+@pytest.mark.browser_context_args(has_touch=True, is_mobile=True, viewport={"width": 390, "height": 844})
+def test_overview_presence(dash: Browser, drive) -> None:
+    """A tap on the presence row sends the turn-off call and closes the popup.
+
+    The gate states are posted fakes without a switch behind them, so the switch stays on; the call is read
+    from the frames the page sends over its WebSocket.
+
+    dash: the browser page
+    drive: sets a state and puts the plan state back after the test
+    """
+    page = dash.page
+    sent: list[str] = []
+    page.on("websocket", lambda socket: socket.on("framesent", lambda frame: sent.append(str(frame))))
+    open_overview(dash)
+    configured = page.evaluate(CONFIGURED)
+    title = configured["words"]["presence_title"]
+    drive(configured["presence"], "on")
+    assert until(lambda: title in pill_of(dash).get("text", "")), "the presence pill shows while the simulation runs"
+    assert any(title in row for row in open_popup(dash, touch=True)), "the popup lists the presence row"
+    row = next(row for row in page.evaluate(VISIBLE, "[data-pop] > div:last-child > div") if title in row["text"])
+    page.touchscreen.tap(row["x"], row["y"])
+    assert until(lambda: not popup_rows(dash)), "the popup closes on a tap of the row"
+    assert until(
+        lambda: any('"call_service"' in f and '"turn_off"' in f and configured["presence"] in f for f in sent)
+    ), "the tap sends a turn_off call for the presence switch"
 
 
 def test_overview_content(dash: Browser) -> None:
