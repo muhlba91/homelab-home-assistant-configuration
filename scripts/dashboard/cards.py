@@ -14,6 +14,8 @@ CARD_BG = [
     {"border": "none"},
     {"font-family": FONT},
 ]
+# button-card sets user-select: none on every card; tables and lists hold text to copy
+SELECTABLE = [{"user-select": "text"}]
 NO_ACTION = {"action": "none"}
 GREETING = "return ui.greeting(this);"
 HEADLINE = "return bandHead(this, issHeadline(issStatus(), null, C.empty));"
@@ -194,7 +196,7 @@ def lists_card(body: str) -> dict:
     card = button_card(
         {"t": body},
         [{"grid-template-areas": '"t"'}, {"grid-template-columns": "1fr"}],
-        card_styles=TRANSPARENT,
+        card_styles=TRANSPARENT + SELECTABLE,
         field_styles={"t": [{"width": "100%"}]},
     )
     card["grid_options"] = {"columns": "full"}
@@ -209,7 +211,7 @@ def table(body: str) -> dict:
     card = button_card(
         {"t": body},
         [{"grid-template-areas": '"t"'}, {"grid-template-columns": "1fr"}],
-        card_styles=CARD_BG + [{"padding": "4px 20px"}],
+        card_styles=CARD_BG + SELECTABLE + [{"padding": "4px 20px"}],
         field_styles={"t": [{"width": "100%"}]},
     )
     card["grid_options"] = {"columns": "full"}
