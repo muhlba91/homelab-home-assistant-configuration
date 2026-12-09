@@ -151,6 +151,8 @@ TRIM = (
 
 
 # the card sets a default hovertemplate that would override hoverinfo
+# without x in hoverinfo Plotly draws no time label at the x axis; the template still fills the box
+HOVER_INFO = "y"
 NO_HOVER = {"hoverinfo": "skip", "hovertemplate": None}
 
 
@@ -211,6 +213,7 @@ def _line(entity: str, key: str, axis: str, fmt: str, *, factors: str | None = N
         yaxis=axis,
         fill="tonexty",
         hovertemplate=_hover(entity, token, fmt),
+        hoverinfo=HOVER_INFO,
         line={
             "color": _rgba(token, light, dark),
             "width": _line_width(),
@@ -395,6 +398,7 @@ def energy_graph(own: str, imported: str, exported: str, height: int = 152) -> d
             },
             "fillcolor": _rgba(token, fill_light, fill_dark),
             "hovertemplate": _hover(entity, token, ".0f", label),
+            "hoverinfo": HOVER_INFO,
             "showlegend": False,
             "statistic": "mean",
             "period": "5minute",
