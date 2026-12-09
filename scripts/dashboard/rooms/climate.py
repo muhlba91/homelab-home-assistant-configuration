@@ -351,7 +351,6 @@ def _climate_hero(
             {"height": height},
         ],
         field_styles=styles,
-        tap={"action": "more-info"},
         entity=entity,
     )
     card["grid_options"] = {"columns": columns}
