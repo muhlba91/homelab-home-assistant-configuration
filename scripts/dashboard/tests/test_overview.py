@@ -3,6 +3,7 @@
 import unittest
 from pathlib import Path
 
+from dashboard.cards import lists_card, table
 from dashboard.overview import overview
 from dashboard.tests.support import expanded_config
 
@@ -60,6 +61,12 @@ class TestWasherTile(unittest.TestCase):
         self.assertEqual(tile["conditions"], [{"condition": "state", "entity": washer["active"], "state": "on"}])
         self.assertEqual(tile["card"]["entity"], washer["status"])
         self.assertEqual(tile["card"]["state_content"], ["overview"])
+
+
+class TestSelectableText(unittest.TestCase):
+    def test_tables_and_lists_allow_selecting_text(self):
+        for card in (table("return '';"), lists_card("return '';")):
+            self.assertIn({"user-select": "text"}, card["styles"]["card"])
 
 
 class TestPowerTile(unittest.TestCase):
