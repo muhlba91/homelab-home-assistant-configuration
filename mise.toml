@@ -6,7 +6,7 @@ lockfile_platforms = ["macos-arm64", "linux-x64", "linux-arm64"]
 
 [tools]
 # the pod runs the Python 3.14 of the Home Assistant image; keep tests on the same minor
-python = "3.14.10"
+python = "3.14.11"
 node = "26.15.0"
 sops = "3.13.3"
 shellcheck = "0.12.0"
