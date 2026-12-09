@@ -388,7 +388,8 @@ def greeting_section(
     pill = button_card(
         {"t": f"return pill({tab});"},
         [{"grid-template-areas": '"t"'}, {"grid-template-columns": "1fr"}],
-        card_styles=TRANSPARENT + [{"position": "relative"}, {"z-index": "60"}],
+        # above the cards below it, below the fixed header of the Home Assistant frontend (z-index 4)
+        card_styles=TRANSPARENT + [{"position": "relative"}, {"z-index": "3"}],
         field_styles={
             "t": [
                 {"width": "100%"},
