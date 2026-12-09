@@ -66,7 +66,9 @@ class TestWasherTile(unittest.TestCase):
 class TestSelectableText(unittest.TestCase):
     def test_tables_and_lists_allow_selecting_text(self):
         for card in (table("return '';"), lists_card("return '';")):
-            self.assertIn({"user-select": "text"}, card["styles"]["card"])
+            field = card["styles"]["custom_fields"]["t"]
+            self.assertIn({"user-select": "text"}, field)
+            self.assertIn({"pointer-events": "auto"}, field)
 
 
 class TestPowerTile(unittest.TestCase):

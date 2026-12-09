@@ -558,3 +558,31 @@ def test_tech_hub(dash: Browser) -> None:
         dash.theme(PLAN["page_theme"], False)
         dash.reload()
         dash.shot("tech-hub-tablet-light")
+
+
+FIND_TEXT = """
+(label) => {
+  const find = (root) => {
+    for (const node of root.querySelectorAll("*")) {
+      if (node.shadowRoot) { const hit = find(node.shadowRoot); if (hit) return hit; }
+      if (node.children.length === 0 && node.textContent.trim() === label && node.getClientRects().length) return node;
+    }
+    return null;
+  };
+  const element = find(document);
+  const box = element && element.getBoundingClientRect();
+  return box && { x: box.x + 12, y: box.y + box.height / 2 };
+}
+"""
+
+
+def test_overview_table_text_selectable(dash: Browser) -> None:
+    """A double click on a word of a table selects it; button-card cards without an action ignore the mouse otherwise.
+
+    dash: the browser page
+    """
+    open_overview(dash)
+    point = dash.page.evaluate(FIND_TEXT, "Front door")
+    assert point, "the House table row is drawn"
+    dash.page.mouse.dblclick(point["x"], point["y"])
+    assert dash.page.evaluate("window.getSelection().toString()") == "Front", "the word under the pointer is selected"
