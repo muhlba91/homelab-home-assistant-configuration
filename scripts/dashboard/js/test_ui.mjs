@@ -96,7 +96,8 @@ test("pill: an alert shows its title, the count, a closed popup with every row",
   assert.ok(html.includes(WORDS.alarm_title));
   assert.ok(html.includes('data-pop-wrap="1"') && html.includes('data-sev="band"'));
   assert.match(html, /data-pop="1" style="display:none/);
-  assert.equal((html.match(/<div onclick="this\.parentNode/g) || []).length, 1);
+  assert.equal((html.match(/<div onpointerup="const p = this\.parentNode/g) || []).length, 1);
+  assert.ok(!html.includes("onclick"), "button-card eats the synthesized click on touch, so only pointer events work");
 });
 
 test("pill: the popup opens again after a re-render while it is open", () => {
@@ -109,8 +110,26 @@ test("pill: the popup opens again after a re-render while it is open", () => {
 test("pill: one listener set per page however often the pill renders", () => {
   const { ui, win } = build(alarmed());
   ui.pill(null); ui.pill(null); ui.pill(null);
-  assert.equal(win.listeners.filter(([name]) => name === "click").length, 1);
+  assert.equal(win.listeners.filter(([name]) => name === "pointerup").length, 1);
   assert.equal(win.listeners.filter(([name]) => name === "keydown").length, 1);
+});
+
+test("pill: the washer leads when nothing is critical, a critical alert still wins", () => {
+  const calm = { ...quiet(), "binary_sensor.washing_machine_active": st("on"), "switch.presence_simulation": st("on") };
+  const html = build(calm).ui.pill(null);
+  assert.ok(html.indexOf(WORDS.washer_title) > -1 && html.indexOf(WORDS.washer_title) < html.indexOf(WORDS.presence_title));
+  assert.ok(html.slice(0, html.indexOf('data-pop="1"')).includes(WORDS.washer_title), "the pill itself shows the washer");
+  const hot = build({ ...calm, ...alarmed() }).ui.pill(null);
+  assert.ok(hot.slice(0, hot.indexOf('data-pop="1"')).includes(WORDS.alarm_title));
+});
+
+test("popup: the presence row switches off with homeassistant.turn_off and has no chevron", () => {
+  const html = build({ ...quiet(), "switch.presence_simulation": st("on"), ...alarmed() }).ui.pill(null);
+  const rows = html.split('<div onpointerup="const p = this.parentNode').slice(1);
+  const presence = rows.find((r) => r.includes(WORDS.presence_title));
+  assert.match(presence, /callService\('homeassistant', 'turn_off', \{entity_id: 'switch\.presence_simulation'\}\)/);
+  assert.ok(!presence.includes("chevron-right"));
+  assert.ok(rows.find((r) => r.includes(WORDS.alarm_title)).includes("chevron-right"));
 });
 
 test("pill: a failing registry shows the unavailable pill instead of an all clear", () => {

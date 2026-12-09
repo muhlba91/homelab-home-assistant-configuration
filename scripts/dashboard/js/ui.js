@@ -78,7 +78,7 @@ function createUi(R, config, env) {
     if (!P.listening) {
       P.listening = true;
       const has = (path, attr) => path.some((e) => e.hasAttribute && e.hasAttribute(attr));
-      win.document.addEventListener('click', (ev) => {
+      win.document.addEventListener('pointerup', (ev) => {
         const path = ev.composedPath();
         if (P.open && (has(path, 'data-scrim') || !has(path, 'data-pop-wrap'))) P.close();
       }, true);
@@ -87,12 +87,12 @@ function createUi(R, config, env) {
     }
     return P;
   };
-  /* the action behind a popup row: open the entity, switch it, or go to a page */
+  /* the action behind a popup row: open the entity, switch it off, or go to a page */
   const act = (i) => {
     const t = i.tap || {a: 'more-info'};
     if (t.a === 'navigate') return `history.pushState(null, '', '${t.path}');`
       + ` window.dispatchEvent(new CustomEvent('location-changed', {detail: {replace: false}}));`;
-    if (t.a === 'toggle') return `document.querySelector('home-assistant').hass.callService('switch', 'toggle', {entity_id: '${i.entity}'});`;
+    if (t.a === 'off') return `document.querySelector('home-assistant').hass.callService('homeassistant', 'turn_off', {entity_id: '${i.entity}'});`;
     if (t.a === 'none') return '';
     return `this.dispatchEvent(new CustomEvent('hass-more-info', {detail: {entityId: '${i.entity}'}, bubbles: true, composed: true}));`;
   };
@@ -114,13 +114,18 @@ function createUi(R, config, env) {
   const popRows = (list, tab) => list.map((i, k) => {
     const sv = sevOf(i);
     const wl = sv === 'neutral' ? well(i.icon, pillColor(i), 40, 22) : sevWell(i.icon, 'sev-' + sv, 40, 22);
-    return `<div onclick="this.parentNode.parentNode.style.display = 'none'; window.Origami.pill.open = ''; ${act(i)}" style="display:flex;align-items:center;`
-      + `gap:12px;padding:12px 0;cursor:pointer;${k ? 'border-top:1px solid var(--divider-color);' : ''}">${wl}`
+    const go = (i.tap || {a: 'more-info'}).a;
+    const chev = go === 'off' || go === 'none' ? ''
+      : '<ha-icon icon="mdi:chevron-right" style="--mdc-icon-size:20px;opacity:.5;flex:none;display:flex"></ha-icon>';
+    /* the popup hides one tick later: with a mouse the click after pointerup must not land on the card below it */
+    return `<div onpointerup="const p = this.parentNode.parentNode; setTimeout(() => { p.style.display = 'none'; }, 0);`
+      + ` window.Origami.pill.open = ''; ${act(i)}"`
+      + ` style="display:flex;align-items:center;gap:12px;padding:12px 0;cursor:pointer;${k ? 'border-top:1px solid var(--divider-color);' : ''}">${wl}`
       + `<div style="min-width:0;flex:1;display:flex;flex-direction:column;text-align:left;line-height:1.3">`
       + `<span style="font-size:15px;font-weight:600;color:var(--primary-text-color);white-space:${narrow() ? 'normal' : 'nowrap'};overflow:hidden;`
       + `text-overflow:ellipsis">${R.issTtl(i, tab)}</span>`
       + `<span style="font-size:13px;font-weight:400;color:var(--pop-sub);white-space:normal;overflow-wrap:anywhere">${popSub(i, k, tab)}</span></div>`
-      + '<ha-icon icon="mdi:chevron-right" style="--mdc-icon-size:20px;opacity:.5;flex:none;display:flex"></ha-icon></div>';
+      + chev + '</div>';
   }).join('');
   /* the popup: a scrim over the page and the raised panel; both close with the wrapper */
   const popup = (list, tab, open) => `<div data-pop="1" style="display:${open ? 'block' : 'none'};position:absolute;`
@@ -138,7 +143,7 @@ function createUi(R, config, env) {
     return `<div data-pop-wrap="1" data-sev="${band ? 'band' : sevOf(a)}" style="position:relative;display:flex;`
       + `justify-content:${nar ? 'flex-start' : 'flex-end'};`
       + `${nar ? 'max-width:calc(100vw - 48px);box-sizing:border-box;' : ''}${band && !nar ? 'padding:16px 20px 0 0' : ''}">`
-      + `<div onclick="${OPEN}" style="display:flex;align-items:center;justify-content:flex-end;gap:12px;padding:6px 16px 6px 8px;border-radius:999px;`
+      + `<div onpointerup="${OPEN}" style="display:flex;align-items:center;justify-content:flex-end;gap:12px;padding:6px 16px 6px 8px;border-radius:999px;`
       + `cursor:pointer;width:fit-content;max-width:${nar ? 'calc(100vw - 48px)' : '100%'};box-sizing:border-box;position:relative;z-index:60;`
       + `background:var(--${sv}-bg)">${wl}`
       + `<div style="display:flex;flex-direction:column;text-align:left;line-height:1.3;min-width:0">`
@@ -169,7 +174,7 @@ function createUi(R, config, env) {
     const title = up ? 'Daylight ' + hm(set - rise) : 'Sunrise in ' + hm(nr - now);
     const sub = up ? 'Sunrise ' + clock(rise) + ' · Sunset ' + clock(set) : 'Sunset ' + clock(set) + ' · Sunrise ' + clock(nr);
     return `<div style="display:flex;justify-content:${narrow() ? 'flex-start' : 'flex-end'}">`
-      + `<div onclick="this.dispatchEvent(new CustomEvent('hass-more-info', {detail: {entityId: '${sunId}'}, bubbles: true, composed: true}))" `
+      + `<div onpointerup="this.dispatchEvent(new CustomEvent('hass-more-info', {detail: {entityId: '${sunId}'}, bubbles: true, composed: true}))" `
       + `style="display:flex;align-items:center;gap:12px;padding:6px 16px 6px 8px;border-radius:999px;background:var(--sev-neutral-bg);`
       + `cursor:pointer">${well(up ? 'mdi:weather-sunset' : 'mdi:weather-night', up ? '--amber-color' : '--indigo-color', 44, 24)}`
       + `<div style="display:flex;flex-direction:column;text-align:left;line-height:1.3"><span style="font-size:16px;font-weight:600">${title}</span>`
@@ -230,7 +235,7 @@ function createUi(R, config, env) {
       + `</ha-icon><span>${text}</span></div>`;
   };
   /* one table row of a list page: icon, name left, value right; a row with ent opens that entity on a tap */
-  const listRow = (r, first) => `<div ${r.ent ? `onclick="this.dispatchEvent(new CustomEvent('hass-more-info', {detail: {entityId: '${r.ent}'}, bubbles: `
+  const listRow = (r, first) => `<div ${r.ent ? `onpointerup="this.dispatchEvent(new CustomEvent('hass-more-info', {detail: {entityId: '${r.ent}'}, bubbles: `
     + `true, composed: true}))"` : ''} style="display:flex;align-items:center;gap:16px;`
     + `padding:16px 0;${r.ent ? 'cursor:pointer;' : ''}${first ? '' : 'border-top:1px solid var(--divider-color);'}">`
     + `<ha-icon icon="${r.icon}" style="--mdc-icon-size:24px;color:${cc(r.color)};flex:none"></ha-icon>`
