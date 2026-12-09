@@ -90,6 +90,12 @@ VARIABLES = """
 SELECT_THEME = """
 ([theme, dark]) => localStorage.setItem("selectedTheme", JSON.stringify({ theme, dark }))
 """
+THEME_STATE = """
+() => {
+  const hass = document.querySelector("home-assistant").hass;
+  return { stored: localStorage.getItem("selectedTheme"), selected: hass && hass.selectedTheme, themes: hass ? Object.keys(hass.themes.themes) : [] };
+}
+"""
 PUBLISHED = """
 () => ({
   ready: !!window.Origami && typeof window.Origami.createRegistry === "function",
@@ -260,6 +266,8 @@ def test_overview_boot(dash: Browser) -> None:
         assert page.evaluate("(name) => !!customElements.get(name)", element), f"custom element {element} is defined"
     assert not BROKEN.search(text), "no missing-element or configuration error card"
     assert not re.search(r"\b(unknown|unavailable)\b", text, re.IGNORECASE), "no unknown or unavailable when quiet"
+    # the page text is drawn before the embedded script has run
+    until(lambda: page.evaluate(PUBLISHED)["ready"], 20)
     published = page.evaluate(PUBLISHED)
     assert published["ready"], "window.Origami publishes the registry"
     live = page.evaluate(LIVE_VERSION, DASHBOARD)
@@ -445,6 +453,26 @@ def test_overview_content(dash: Browser) -> None:
     assert "AGPL-3.0" in dash.text(), "the license name is on the page"
 
 
+def theme_variables(dash: Browser, name: str, dark: bool, variables: list[str]) -> list[list[str]]:
+    """Return the resolved variables of a theme and mode; a page that stays empty is reloaded, waiting longer does not help it.
+
+    dash: the browser page
+    name: the theme name
+    dark: true for dark mode
+    variables: the variable names without the leading dashes
+    """
+    resolved: list[list[str]] = []
+    for _ in range(3):
+        dash.theme(name, dark)
+        dash.reload()
+        for _ in range(16):
+            time.sleep(0.5)
+            resolved = dash.page.evaluate(VARIABLES, variables)
+            if all(value for _, value in resolved):
+                return resolved
+    return resolved
+
+
 @pytest.mark.parametrize("name", PLAN["themes"])
 def test_theme(dash: Browser, name: str) -> None:
     """A theme resolves its variables in light and dark, and dark differs; with SHOTS set, the page theme is photographed.
@@ -458,16 +486,9 @@ def test_theme(dash: Browser, name: str) -> None:
     light: list[str] = []
     for dark in (False, True):
         mode = "dark" if dark else "light"
-        dash.theme(name, dark)
-        dash.reload()
-        resolved: list[list[str]] = []
-        for _ in range(40):
-            time.sleep(0.5)
-            resolved = page.evaluate(VARIABLES, variables)
-            if all(value for _, value in resolved):
-                break
+        resolved = theme_variables(dash, name, dark, variables)
         empty = [key for key, value in resolved if not value]
-        assert not empty, f"theme {name} {mode}: empty variables"
+        assert not empty, f"theme {name} {mode}: empty variables {empty}, state {page.evaluate(THEME_STATE)}"
         if dark:
             assert any(value != light[i] for i, (_, value) in enumerate(resolved)), "dark values differ from light"
         else:
