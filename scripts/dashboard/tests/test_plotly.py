@@ -60,13 +60,14 @@ class TestPlotlyGraphs(unittest.TestCase):
         for trace, label in zip(card["entities"], ("solar", "house", "export"), strict=True):
             self.assertIn(label, trace["hovertemplate"])
 
-    def test_hovered_traces_draw_no_time_label_at_the_axis(self):
-        cards = (room(), energy_graph("sensor.a", "sensor.b", "sensor.c"), hub_graph("sensor.p"))
-        for card in cards:
+    def test_time_label_at_the_axis_is_invisible_and_the_tooltip_has_its_own_style(self):
+        for card in (room(), energy_graph("sensor.a", "sensor.b", "sensor.c"), hub_graph("sensor.p")):
+            self.assertEqual(card["layout"]["hoverlabel"]["bgcolor"], "rgba(0,0,0,0)")
+            self.assertEqual(card["layout"]["hoverlabel"]["font"]["color"], "rgba(0,0,0,0)")
             hovered = [e for e in card["entities"] if e.get("hovertemplate")]
             self.assertTrue(hovered)
             for entity in hovered:
-                self.assertEqual(entity["hoverinfo"], "y")
+                self.assertNotEqual(entity["hoverlabel"]["bgcolor"], "rgba(0,0,0,0)")
 
     def test_wide_cards_label_every_three_hours_and_compact_ones_five_ticks(self):
         wide, compact = room()["layout"]["xaxis"], room(phone=True)["layout"]["xaxis"]

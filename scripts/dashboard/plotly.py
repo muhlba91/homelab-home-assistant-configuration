@@ -151,8 +151,9 @@ TRIM = (
 
 
 # the card sets a default hovertemplate that would override hoverinfo
-# without x in hoverinfo Plotly draws no time label at the x axis; the template still fills the box
-HOVER_INFO = "y"
+# a hovertemplate makes Plotly ignore hoverinfo, so the time label at the x axis cannot be switched off. It uses
+# the layout hoverlabel, so that one is made invisible and each hovered trace carries its own tooltip style
+CLEAR = "rgba(0,0,0,0)"
 NO_HOVER = {"hoverinfo": "skip", "hovertemplate": None}
 
 
@@ -213,7 +214,7 @@ def _line(entity: str, key: str, axis: str, fmt: str, *, factors: str | None = N
         yaxis=axis,
         fill="tonexty",
         hovertemplate=_hover(entity, token, fmt),
-        hoverinfo=HOVER_INFO,
+        hoverlabel=_hover_label(),
         line={
             "color": _rgba(token, light, dark),
             "width": _line_width(),
@@ -231,6 +232,20 @@ def _unit(entity: str) -> str:
     entity: the entity ID
     """
     return f"(hass.states['{entity}']?.attributes.unit_of_measurement ?? '')"
+
+
+def _hover_label() -> dict:
+    """Return the box style of a tooltip: the card color lifted towards the text, in the theme font."""
+    paper = _paper(0.88)
+    return {
+        "bgcolor": paper,
+        "bordercolor": paper,
+        "font": {
+            "family": "$ex css_vars['font-family']",
+            "size": 12,
+            "color": "$ex css_vars['primary-text-color']",
+        },
+    }
 
 
 def _hover(entity: str, token: str, fmt: str, label: str = "") -> str:
@@ -293,7 +308,6 @@ def _layout(geometry: dict, humidity_axis: bool, autorange_x: bool = True) -> di
         "showgrid": False,
         "zeroline": False,
     }
-    paper = _paper(0.88)
     layout = {
         "height": geometry["height"],
         "margin": {"t": 0, "l": 0, "r": 0, "b": geometry["bottom"]},
@@ -312,15 +326,7 @@ def _layout(geometry: dict, humidity_axis: bool, autorange_x: bool = True) -> di
         "yaxis": {**hidden, "autorange": True},
         "hovermode": "x",
         "dragmode": False,
-        "hoverlabel": {
-            "bgcolor": paper,
-            "bordercolor": paper,
-            "font": {
-                "family": "$ex css_vars['font-family']",
-                "size": 12,
-                "color": "$ex css_vars['primary-text-color']",
-            },
-        },
+        "hoverlabel": {"bgcolor": CLEAR, "bordercolor": CLEAR, "font": {"color": CLEAR}},
     }
     if geometry["wide"]:
         layout["xaxis"]["dtick"] = 3 * 3600 * 1000
@@ -398,7 +404,7 @@ def energy_graph(own: str, imported: str, exported: str, height: int = 152) -> d
             },
             "fillcolor": _rgba(token, fill_light, fill_dark),
             "hovertemplate": _hover(entity, token, ".0f", label),
-            "hoverinfo": HOVER_INFO,
+            "hoverlabel": _hover_label(),
             "showlegend": False,
             "statistic": "mean",
             "period": "5minute",
