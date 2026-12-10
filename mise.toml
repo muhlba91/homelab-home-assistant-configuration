@@ -10,7 +10,7 @@ python = "3.14.11"
 node = "26.15.0"
 sops = "3.13.3"
 shellcheck = "0.12.0"
-ruff = "0.17.6"
+ruff = "0.17.7"
 actionlint = "1.7.12"
 rumdl = "v0.4.1"
 
