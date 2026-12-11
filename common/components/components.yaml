@@ -137,8 +137,8 @@ components:
   - name: onyx-homeassistant-integration
     # renovate: datasource=github-tags packageName=muhlba91/onyx-homeassistant-integration
     target: custom_components
-    version: v14.0.1
-    digest: abd59fe3dd8d7ef2334dc8e31df5884ee4d4e803
+    version: v14.1.0
+    digest: 6603d85243f783c69aa0a65ddba6e47c25b0df27
     kind: git
     source: https://github.com/muhlba91/onyx-homeassistant-integration.git
     sub_path: custom_components
