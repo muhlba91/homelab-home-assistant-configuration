@@ -15,7 +15,7 @@ thresholds:
   maintenance_due_hours: 24
   safety_silent_hours: 48
   # the printer drum and the vacuum battery on the room pages are shown as low below this percent; it does not affect the attention list
-  device_low_percent: 20
+  device_low_percent: 15
   # indoor comfort dots: below cold or above warm degrees, below dry or above humid percent
   comfort:
     cold_c: 18

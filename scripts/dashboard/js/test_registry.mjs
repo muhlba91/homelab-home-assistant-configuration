@@ -110,7 +110,7 @@ test("scope: critical (smoke, leak, alarm) on EVERY tab and room-named, everythi
   }
   assert.ok(!titles("Office").some((x) => x.startsWith("UPS")) && !titles("Bedroom").some((x) => x.startsWith("UPS")), "UPS is not a room item");
   assert.ok(!titles("Bedroom").some((x) => x.startsWith("Battery low")) && titles("Office").some((x) => x.startsWith("Battery low")), "battery stays on its own tab");
-  assert.ok(titles(null).includes("UPS on battery") && titles(null).includes("Washing machine") && titles(null).some((x) => x === "Battery low in Office"));
+  assert.ok(titles(null).includes("UPS on battery") && titles(null).includes("Washing machine") && !titles(null).some((x) => x.startsWith("Battery low")), "battery stays off the Overview pill");
   assert.ok(!titles("Office").includes("Washing machine"), "washer running is Overview only");
   assert.ok(!titles("Utility").some((x) => x.startsWith("Front door")), "door warnings stay on their tab");
   assert.ok(titles("Hallways").some((x) => x.startsWith("Front door open")) && !titles("Office").some((x) => x.startsWith("Front door")));
@@ -156,7 +156,7 @@ test("headline: critical leads on every tab with room name and 'and N more' coun
   assert.equal(a2.issHeadline(R2, "Bedroom", "x"), "Smoke in Utility and\u00a01\u00a0more");
   assert.equal(a2.issHeadline(R2, "Office", "x"), "Smoke in Utility");
   assert.equal(a2.issHeadline(R2, "Utility", "x"), "Smoke in Utility");
-  assert.equal(a2.issHeadline(R2, null, "All quiet"), "Smoke in Utility and\u00a01\u00a0more");
+  assert.equal(a2.issHeadline(R2, null, "All quiet"), "Smoke in Utility");
   assert.equal(a2.issCrit(R2), true);
   const s3 = BASE(); s3["sensor.ass7_last_seen"] = st(SILENT); const a3 = build(s3); const R3 = a3.issStatus();
   assert.equal(a3.issHeadline(R3, null, "All quiet"), "All quiet"); assert.equal(a3.issHeadline(R3, "Hallways", "All quiet"), "Smoke detector: no report");

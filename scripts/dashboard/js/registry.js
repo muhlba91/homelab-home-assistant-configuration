@@ -189,7 +189,7 @@ function createRegistry(config, env) {
       });
       Object.keys(g).forEach((r) => {
         const L = g[r];
-        add({level: 'warn', scope: 'room', room: r || null, icon: 'mdi:battery-alert', title: L.length === 1 ? W.battery_one : L.length + W.battery_many,
+        add({level: 'warn', scope: 'room', room: r || null, ov: false, icon: 'mdi:battery-alert', title: L.length === 1 ? W.battery_one : L.length + W.battery_many,
           sub: L[0].name + (L.length > 1 ? W.battery_more + (L.length - 1) : ''), entity: L[0].ent, tap: {a: 'navigate', path: SC.attn},
           surf: ['attention'], items: L});
       });

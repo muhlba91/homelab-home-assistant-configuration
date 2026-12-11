@@ -12,7 +12,7 @@ blueprint:
             device_class: battery
     battery_threshold:
       name: Battery threshold (%)
-      default: 20
+      default: 15
       selector:
         number:
           min: 0

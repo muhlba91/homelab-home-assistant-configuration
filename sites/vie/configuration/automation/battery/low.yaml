@@ -20,7 +20,7 @@
           - sensor.ring_rcs1_front_door_battery
           - sensor.ring_rcs2_front_window_battery
           - sensor.ring_rcs3_garden_door_battery
-      battery_threshold: 30
+      battery_threshold: 15
 
 - id: 9107dbf9-a5f2-47c4-b5ff-518750be5471
   alias: "Battery: Other Devices"
