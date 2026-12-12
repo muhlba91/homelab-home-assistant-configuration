@@ -126,8 +126,8 @@ components:
   - name: hass-node-red
     # renovate: datasource=github-tags packageName=zachowj/hass-node-red
     target: custom_components
-    version: v5.1.0
-    digest: c395dfe1d412c496a9e750ca72df866a13d61b0a
+    version: v5.2.0
+    digest: 2a27ed112e33c9c7d4782377359e8e49def95878
     kind: git
     source: https://github.com/zachowj/hass-node-red.git
     sub_path: custom_components
