@@ -193,8 +193,8 @@ components:
   - name: ha-gemini-live
     # renovate: datasource=github-tags packageName=matt123p/ha-gemini-live
     target: custom_components
-    version: v1.0.13
-    digest: b6e2da617b9efae3962b8c79e69c791050e02bc5
+    version: v1.0.14
+    digest: 8cb29eaac0184cfdf6063576327b551e55aa9e2d
     kind: git
     source: https://github.com/matt123p/ha-gemini-live
     sub_path: custom_components
