@@ -150,30 +150,6 @@ def check_component_notices(root: Path) -> list[str]:
     return problems
 
 
-def check_notice_versions(root: Path) -> list[str]:
-    """Check that a version NOTICE names after a component's upstream equals the version in the components file.
-
-    Renovate bumps components.yaml and not NOTICE, so the two drift apart without this check. A NOTICE entry without a version after the upstream is not checked.
-
-    root: the repository root
-    """
-    text = read(root, "NOTICE")
-    if text is None:
-        return []
-    problems = []
-    for entry in component_entries(root):
-        upstream = upstream_of(entry)
-        if not upstream or "version" not in entry:
-            continue
-        match = re.search(rf"{re.escape(upstream)}\s+([vV]?\d[\w.]*)", text, re.IGNORECASE)
-        listed = match.group(1).rstrip(".") if match else None
-        if listed is not None and listed != str(entry["version"]):
-            problems.append(
-                f"NOTICE lists {upstream} {listed} but {COMPONENTS_FILE} pins {entry['version']}, update NOTICE"
-            )
-    return problems
-
-
 def run(root: Path) -> list[str]:
     """Return every problem found below the root.
 
@@ -185,7 +161,6 @@ def run(root: Path) -> list[str]:
         *check_theme_header(root),
         *check_components(root),
         *check_component_notices(root),
-        *check_notice_versions(root),
     ]
 
 

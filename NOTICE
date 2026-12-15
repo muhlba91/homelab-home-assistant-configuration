@@ -17,11 +17,11 @@ Downloaded assets (not committed)
 The files below are downloaded at deploy time from the pinned versions in
 common/components/components.yaml. They are never committed to this repository.
 
-- Origami weather card: hazymorning/origami_weather V1.7.1,
+- Origami weather card: hazymorning/origami_weather,
   GPL-3.0 (https://github.com/hazymorning/origami_weather)
-- Origami dioramas (images): hazymorning/origami V3.1,
+- Origami dioramas (images): hazymorning/origami,
   AGPL-3.0 (https://github.com/hazymorning/origami)
-- Plotly graph card: dbuezas/lovelace-plotly-graph-card v4.0.2,
+- Plotly graph card: dbuezas/lovelace-plotly-graph-card,
   MIT (https://github.com/dbuezas/lovelace-plotly-graph-card)
 - Montserrat font: npm @fontsource-variable/montserrat,
   OFL-1.1 (https://www.npmjs.com/package/@fontsource-variable/montserrat)
@@ -32,7 +32,7 @@ Downloaded integrations (not committed)
 
 The integrations in common/components/components.yaml with a license other than MIT are listed below. The others are MIT.
 
-- Smartthinq sensors: ollo69/ha-smartthinq-sensors v0.43.0,
+- Smartthinq sensors: ollo69/ha-smartthinq-sensors,
   Apache-2.0 (https://github.com/ollo69/ha-smartthinq-sensors)
-- Google Cloud STT: chatziko/ha-google-cloud-stt v0.3.1,
+- Google Cloud STT: chatziko/ha-google-cloud-stt,
   no license declared (https://github.com/chatziko/ha-google-cloud-stt)

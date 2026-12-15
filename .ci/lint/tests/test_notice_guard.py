@@ -43,8 +43,6 @@ COMPONENTS = """components:
     license: OFL-1.1
 """
 
-COMPONENTS_VERSIONED = COMPONENTS.replace("license: GPL-3.0-only", "version: v1.2.0\n    license: GPL-3.0-only")
-
 
 CARD = "\nowner/card GPL-3.0"
 CASES = {
@@ -61,13 +59,6 @@ CASES = {
         NOTICE,
         ["'b'"],
     ),
-    "matching version": (COMPONENTS_VERSIONED, NOTICE + "\nowner/card v1.2.0,\n  GPL-3.0\n@scope/font", []),
-    "version drift": (
-        COMPONENTS_VERSIONED,
-        NOTICE + "\nowner/card v1.1.0,\n  GPL-3.0\n@scope/font",
-        ["owner/card v1.1.0", "v1.2.0"],
-    ),
-    "entry without version": (COMPONENTS_VERSIONED, NOTICE + "\nowner/card,\n  GPL-3.0\n@scope/font", []),
 }
 
 
