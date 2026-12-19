@@ -148,8 +148,8 @@ components:
   - name: hass-dreo
     # renovate: datasource=github-tags packageName=JeffSteinbok/hass-dreo
     target: custom_components
-    version: v1.14.0
-    digest: 5fda3b0bc323e32be2d19c80a18a53d3e54f03fd
+    version: v1.14.1
+    digest: b163f0b69c9b2194db4281abb5518679b3767145
     kind: git
     source: https://github.com/JeffSteinbok/hass-dreo.git
     sub_path: custom_components
